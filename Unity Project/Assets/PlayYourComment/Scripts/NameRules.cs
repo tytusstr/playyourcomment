@@ -10,7 +10,6 @@ namespace PlayYourComment
     public static class NameRules
     {
         public const int MaxLength = 16;
-        public const string Fallback = "Player";
 
         /// <summary>Keeps only allowed characters, trims and squeezes spaces, and cuts to the length limit.</summary>
         public static string Clean(string raw)
@@ -41,12 +40,8 @@ namespace PlayYourComment
             return name.Length == 0 || Offensive(name) ? "" : name;
         }
 
-        /// <summary>What to show for someone else's name: theirs if it passes, otherwise "Player".</summary>
-        public static string ForDisplay(string raw)
-        {
-            string name = Check(raw);
-            return name.Length > 0 ? name : Fallback;
-        }
+        /// <summary>What to show for someone else's name: theirs if it passes, otherwise nothing (no tag).</summary>
+        public static string ForDisplay(string raw) => Check(raw);
 
         static bool Allowed(char c) =>
             (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||

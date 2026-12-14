@@ -14,6 +14,7 @@ namespace PlayYourComment
         [DllImport("__Internal")] static extern int WebPage_IsMobile();
         [DllImport("__Internal")] static extern void WebPage_OnlineState(string mode, int count, int max);
         [DllImport("__Internal")] static extern void WebPage_Notice(string text);
+        [DllImport("__Internal")] static extern void WebPage_Lost(string why);
         [DllImport("__Internal")] static extern int WebPage_TestRoom();
         [DllImport("__Internal")] static extern int WebPage_TestMaxPlayers();
         [DllImport("__Internal")] static extern void WebPage_NameChecked(string name);
@@ -27,6 +28,7 @@ namespace PlayYourComment
         static int WebPage_IsMobile() => 0;
         static void WebPage_OnlineState(string mode, int count, int max) => UnityEngine.Debug.Log($"Online: {mode}, {count}/{max}");
         static void WebPage_Notice(string text) => UnityEngine.Debug.Log("Notice: " + text);
+        static void WebPage_Lost(string why) => UnityEngine.Debug.Log("Lost online connection: " + why);
         static int WebPage_TestRoom() => 0;
         static int WebPage_TestMaxPlayers() => 0;
         static void WebPage_NameChecked(string name) => UnityEngine.Debug.Log("Name checked: " + (name.Length > 0 ? name : "(not allowed)"));
@@ -59,6 +61,9 @@ namespace PlayYourComment
 
         /// <summary>A short message shown on screen for a few seconds.</summary>
         public static void Notice(string text) => WebPage_Notice(text);
+
+        /// <summary>You've dropped out of online ("lost": the connection went; "away": idle too long). The page offers to reconnect.</summary>
+        public static void Lost(string why) => WebPage_Lost(why);
 
         /// <summary>A test room number (0 = the real one). Only a copy of the site on this computer can set it.</summary>
         public static int TestRoom => WebPage_TestRoom();

@@ -30,7 +30,7 @@ namespace PlayYourComment
         /// <summary>False for someone's extra (ignored) characters.</summary>
         public bool Shown => m_Body != null;
         /// <summary>The checked name to show above them.</summary>
-        public string DisplayName { get; private set; } = NameRules.Fallback;
+        public string DisplayName { get; private set; } = "";
         /// <summary>Where their name tag goes (just above the head).</summary>
         public Vector3 TagPosition => transform.position + Vector3.up * 2.05f;
 

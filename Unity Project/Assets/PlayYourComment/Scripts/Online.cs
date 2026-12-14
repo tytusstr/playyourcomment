@@ -84,7 +84,10 @@ namespace PlayYourComment
                 m_Count = n;
                 if (AnyInput()) m_LastInput = Time.unscaledTime;
                 else if (Time.unscaledTime - m_LastInput > IdleLimit)
-                    GoOffline("You were away for a while, so you're playing offline now. Switch back in Settings.");
+                {
+                    GoOffline(null);
+                    WebPage.Lost("away"); // the page asks: reconnect, or play offline?
+                }
             }
             else if (Current == Mode.Offline && !m_Checking && Time.unscaledTime >= m_NextCheck)
             {
@@ -95,11 +98,14 @@ namespace PlayYourComment
 
         // ---- Your name ----
 
-        /// <summary>From the page: your name. Kept only if it passes NameRules; the page gets the result.</summary>
+        /// <summary>
+        /// From the page: your name. Kept only if it passes NameRules; the page gets the result.
+        /// No name at all is fine too: then others see no name tag over you.
+        /// </summary>
         public void SetName(string raw)
         {
             string name = NameRules.Check(raw);
-            if (name.Length > 0) MyName = name;
+            if (name.Length > 0 || NameRules.Clean(raw).Length == 0) MyName = name;
             WebPage.NameChecked(name);
         }
 
@@ -121,7 +127,7 @@ namespace PlayYourComment
                 foreach (var p in Players)
                 {
                     if (n >= DefaultMaxPlayers) break;
-                    if (p == null || !p.Shown || p.Object == null) continue;
+                    if (p == null || !p.Shown || p.Object == null || p.DisplayName.Length == 0) continue; // no name, no tag
                     Vector3 v = cam.WorldToViewportPoint(p.TagPosition);
                     if (v.z < 0.3f || v.z > 60f || v.x < -0.2f || v.x > 1.2f || v.y < -0.2f || v.y > 1.2f) continue;
                     int id = (int)p.Object.Id.Raw;
@@ -305,7 +311,10 @@ namespace PlayYourComment
             if (runner != m_Runner || m_Leaving) return;
             // Dropped out of the room (the connection went, or the page was out of sight too long).
             if (Current == Mode.Online)
-                SetOffline("You lost connection to the online server, so you're playing offline. Switch back in Settings.");
+            {
+                SetOffline(null);
+                WebPage.Lost("lost"); // the page asks: reconnect, or play offline?
+            }
         }
 
         // ---- The page ----

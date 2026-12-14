@@ -59,8 +59,8 @@
     /* Name tags above other players (placed by the game every frame). */
     #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
     .tag { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform, opacity; transform-origin: 50% 100%;
-      padding: 3px 8px 4px; border-radius: 7px; background: rgba(15,15,18,0.5); color: #fff;
-      font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+      padding: 2px 6px 3px; border-radius: 2px; background: rgba(0,0,0,0.28); color: rgba(255,255,255,0.92);
+      font: 500 13px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.02em; }
     /* After Enter, while joining the online world: three dots in place of the button. */
     #enterSlot { display: grid; place-items: center; }
     #enterSlot > * { grid-area: 1 / 1; }
@@ -134,26 +134,33 @@
       font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
     #notice.shown { opacity: 1; transform: translate(-50%, 0); }
     /* Waiting for a place online (when it's full): your place in line, and a way to play offline now. */
-    #waiting { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.82);
+    #waiting, #lost { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.82);
       -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #fff; text-align: center;
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
-    #waiting.shown { display: grid; }
-    #waiting .box { display: flex; flex-direction: column; align-items: center; padding: 24px; max-width: 340px; }
-    #waiting .label { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+    #waiting.shown, #lost.shown { display: grid; }
+    #lost .label { margin-top: 0; }
+    #lostTitle { margin-top: 14px; font-size: 26px; font-weight: 600; line-height: 1.2; }
+    #lostDetail { margin-top: 10px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,0.6); }
+    #lost .buttons { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; width: 220px; }
+    #lost .buttons button { margin-top: 0; width: 100%; }
+    #reconnect { color: #000 !important; background: #fff !important; border-color: #fff !important; }
+    #reconnect:hover, #reconnect:focus-visible { background: rgba(255,255,255,0.85) !important; }
+    #waiting .box, #lost .box { display: flex; flex-direction: column; align-items: center; padding: 24px; max-width: 340px; }
+    #waiting .label, #lost .label { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
     #waitAhead { margin-top: 18px; font-size: 64px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
     #waitAheadText { margin-top: 10px; font-size: 15px; color: rgba(255,255,255,0.9); }
     #waitDetail { margin-top: 18px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.5); }
-    #playOffline { margin-top: 30px; padding: 14px 22px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+    #playOffline, #lost button { margin-top: 30px; padding: 14px 22px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
       font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.25em; text-indent: 0.25em; text-transform: uppercase;
       color: rgba(255,255,255,0.9); background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px;
       transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
-    #playOffline:hover, #playOffline:focus-visible { color: #000; background: #fff; border-color: #fff; }
+    #playOffline:hover, #playOffline:focus-visible, #lostOffline:hover, #lostOffline:focus-visible { color: #000; background: #fff; border-color: #fff; }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="tags" aria-hidden="true"></div>
-  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
+  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
   <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>
@@ -163,7 +170,7 @@
   <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
     <h2>Settings</h2>
     <div class="setting"><div class="row"><label for="settingsName">Name</label></div>
-      <input id="settingsName" class="name" type="text" maxlength="16" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <input id="settingsName" class="name" type="text" maxlength="16" placeholder="No name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
       <div id="nameNote" aria-live="polite"></div></div>
     <div class="setting"><div class="row"><label id="modeLabel">Server</label></div>
       <div class="modes" role="group" aria-labelledby="modeLabel">
@@ -186,6 +193,17 @@
       <div id="waitAheadText">players ahead of you</div>
       <div id="waitDetail">You'll join automatically when it's your turn.</div>
       <button id="playOffline" type="button">Play offline now</button>
+    </div>
+  </div>
+  <div id="lost" role="dialog" aria-label="Lost connection" data-nosnippet>
+    <div class="box">
+      <div class="label">Online</div>
+      <div id="lostTitle">You lost connection</div>
+      <div id="lostDetail">Reconnect to keep playing with everyone, or play offline on your own.</div>
+      <div class="buttons">
+        <button id="reconnect" type="button">Reconnect</button>
+        <button id="lostOffline" type="button">Play offline</button>
+      </div>
     </div>
   </div>
   <script>
@@ -640,13 +658,43 @@
     // While waiting, the game behind doesn't move or look around.
     ["keydown", "keyup", "keypress", "mousedown", "mouseup", "mousemove", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "pointermove"].forEach(function (type) {
       window.addEventListener(type, function (e) {
-        if (!waitingShown && !connectingShown) return;
-        if (type.indexOf("key") === 0) { e.stopImmediatePropagation(); return; }
-        if (e.target && e.target.closest && e.target.closest("#waiting")) return;
+        if (!waitingShown && !connectingShown && !lostShown) return;
+        if (type.indexOf("key") === 0) { if (lostShown && e.key === "Enter" && type === "keydown") reconnect(); e.stopImmediatePropagation(); return; }
+        if (e.target && e.target.closest && e.target.closest("#waiting, #lost")) return;
         e.stopImmediatePropagation();
       }, { capture: true, passive: false });
       waiting.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     });
+
+    // ---- Lost connection (or away too long): back online, or play offline? ----
+    var lostShown = false, lostEl = document.getElementById("lost");
+    window.lostConnection = function (why) {
+      wantOnline = false;
+      joining = false;
+      document.getElementById("lostTitle").textContent = why === "away" ? "You were away for a while" : "You lost connection";
+      document.getElementById("lostDetail").textContent = why === "away"
+        ? "So you were taken offline. Reconnect to play with everyone again, or keep playing offline."
+        : "Reconnect to keep playing with everyone, or play offline on your own.";
+      if (settingsOpen) setSettingsOpen(false);
+      if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
+      lostShown = true;
+      lostEl.classList.add("shown");
+      document.getElementById("reconnect").focus({ preventScroll: true });
+    };
+    function hideLost() {
+      if (!lostShown) return;
+      lostShown = false;
+      lostEl.classList.remove("shown");
+      canvas.focus({ preventScroll: true });
+    }
+    function reconnect() {
+      hideLost();
+      capturePointer();
+      showConnecting();
+      checkLineThenJoin(); // straight back in, or into the line if it's full now
+    }
+    document.getElementById("reconnect").addEventListener("click", reconnect);
+    document.getElementById("lostOffline").addEventListener("click", function () { hideLost(); capturePointer(); });
 
     var noticeTimer = null, notice = document.getElementById("notice");
     window.showNotice = function (text) {
@@ -677,12 +725,12 @@
     nameInput.addEventListener("focus", function () { nameError.textContent = ""; });
     function saveSettingsName() {
       var raw = settingsName.value.trim();
-      if (!raw) { nameNote.textContent = "Type a name."; nameNote.className = "bad"; return; }
       var name = useName(raw);
       if (name === null) return;
-      if (!name) { nameNote.textContent = "That name isn't allowed. Try another."; nameNote.className = "bad"; return; }
+      if (!raw) name = "";
+      else if (!name) { nameNote.textContent = "That name isn't allowed. Try another."; nameNote.className = "bad"; return; }
       keepName(name);
-      nameNote.textContent = "Saved. Others see: " + name; nameNote.className = "";
+      nameNote.textContent = name ? "Saved. Others see: " + name : "No name: others won't see a name tag over you."; nameNote.className = "";
     }
     settingsName.addEventListener("change", saveSettingsName);
     settingsName.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveSettingsName(); settingsName.blur(); } });
@@ -702,7 +750,7 @@
         if (!el) {
           el = tagEls[id] = document.createElement("div");
           el.className = "tag";
-          el.textContent = tagNames[id] || "Player";
+          el.textContent = tagNames[id] || "";
           tagsLayer.appendChild(el);
         }
         var scale = Math.max(0.55, Math.min(1.15, 6 / Math.max(dist, 1)));
@@ -718,10 +766,9 @@
     function enterGame() {
       if (!ready || entered) return;
       var raw = nameInput.value.trim();
-      if (!raw) { nameError.textContent = "Type your name first."; nameInput.focus(); return; }
-      var name = useName(raw);
+      var name = useName(raw); // (no name is fine: then there's no name tag over you)
       if (name === null) { setTimeout(enterGame, 200); return; } // (the game is still starting up)
-      if (name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
+      if (raw && name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
       keepName(name);
       nameError.textContent = "";
       if (document.activeElement === nameInput) nameInput.blur();

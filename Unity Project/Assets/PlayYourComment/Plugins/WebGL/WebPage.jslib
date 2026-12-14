@@ -30,6 +30,10 @@ mergeInto(LibraryManager.library, {
     if (typeof window.showNotice === "function") window.showNotice(UTF8ToString(text));
   },
 
+  WebPage_Lost: function (why) {
+    if (typeof window.lostConnection === "function") window.lostConnection(UTF8ToString(why));
+  },
+
   // A test room (set only by a copy of the site on this computer).
   WebPage_TestRoom: function () {
     return window.testRoom | 0;

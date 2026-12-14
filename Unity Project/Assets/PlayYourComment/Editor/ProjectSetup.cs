@@ -20,10 +20,24 @@ namespace PlayYourComment.Editor
         public static void SetUp()
         {
             MakeMaterials();
+            MakeNetworkPlayer();
             MakeScene();
             ApplyPlayerSettings();
             AssetDatabase.SaveAssets();
             Debug.Log("Play Your Comment: scene and settings set up.");
+        }
+
+        // The stand-in each online player gets (Resources/NetworkPlayer, spawned by Online.cs).
+        // Photon finds it by itself (it lists every prefab with a NetworkObject).
+        static void MakeNetworkPlayer()
+        {
+            string path = $"{Resources}/NetworkPlayer.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) return;
+            var go = new GameObject("NetworkPlayer");
+            go.AddComponent<Fusion.NetworkObject>();
+            go.AddComponent<NetworkPlayer>();
+            PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
         }
 
         static Material MakeMaterial(string name, Color color, float smoothness, Texture texture)

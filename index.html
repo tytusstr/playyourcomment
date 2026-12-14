@@ -75,6 +75,32 @@
     #credits { margin: 10px -16px -12px; padding: 9px 16px 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: rgba(255,255,255,0.4); }
     #credits a { color: inherit; }
     #credits a:hover { color: rgba(255,255,255,0.75); }
+    /* Online or offline: two plain buttons side by side in Settings. */
+    .modes { display: flex; padding: 2px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+    .modes button { flex: 1; padding: 6px 0; border: none; border-radius: 6px; background: none; cursor: pointer; outline: none;
+      font: inherit; font-size: 12px; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
+    .modes button[aria-pressed="true"] { background: rgba(255,255,255,0.16); color: #fff; }
+    .modes button:disabled { cursor: default; color: rgba(255,255,255,0.28); }
+    .modes button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+    #modeNote { min-height: 15px; margin-top: 7px; font-size: 11px; color: rgba(255,255,255,0.45); }
+    /* How many are online: bottom left. */
+    #onlineCount { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 4;
+      display: none; align-items: center; gap: 7px; padding: 6px 10px 6px 9px; pointer-events: none;
+      background: rgba(20,20,22,0.42); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; color: rgba(255,255,255,0.92);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+    #onlineCount.shown { display: flex; }
+    #onlineCount i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+    #onlineCount.online i { background: #34c759; }
+    #onlineCount span { color: rgba(255,255,255,0.55); }
+    /* Short notices, top centre. */
+    #notice { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; z-index: 6; max-width: min(420px, calc(100vw - 130px));
+      box-sizing: border-box; padding: 10px 14px; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease; text-align: center;
+      background: rgba(20,20,22,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; color: #fff;
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
+      font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #notice.shown { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
 <body>
@@ -88,6 +114,11 @@
   </button>
   <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
     <h2>Settings</h2>
+    <div class="setting"><div class="row"><label id="modeLabel">Server</label></div>
+      <div class="modes" role="group" aria-labelledby="modeLabel">
+        <button id="modeOnline" type="button" aria-pressed="false">Online</button><button id="modeOffline" type="button" aria-pressed="false">Offline</button>
+      </div>
+      <div id="modeNote" aria-live="polite"></div></div>
     <div class="setting"><div class="row"><label for="fov">Field of view</label><output id="fovValue" for="fov"></output></div>
       <input id="fov" type="range" min="50" max="110" step="1"></div>
     <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
@@ -95,6 +126,8 @@
     <button id="settingsReset" type="button">Reset to defaults</button>
     <div id="credits">Character: <a href="licenses/rocketbox.txt" target="_blank" rel="noopener">Microsoft Rocketbox</a> (MIT)</div>
   </div>
+  <div id="onlineCount" aria-live="polite" data-nosnippet><i></i><b id="onlineText"></b><span id="onlineMode"></span></div>
+  <div id="notice" role="status" aria-live="polite" data-nosnippet></div>
   <script>
     // Phones (Safari) can refuse to restart sound when you come back to the page; that's not
     // fatal, so try again on the next touch instead of stopping the game.
@@ -168,9 +201,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/b4902973c124e61d9f451c382b10f024.data.unityweb" : "Build/cf0d5e15abcc18a1e06bcc6e8e5b415a.data.unityweb",
-      frameworkUrl: "Build/298848a9d3cb1a8ee055519995d551e4.framework.js.unityweb",
-      codeUrl: "Build/8f619046cc32b2cd73eed75021baf3f1.wasm.unityweb",
+      dataUrl: window.astcPictures ? "Build/3de43d58c39a5d927a11dd03b1edf15d.data.unityweb" : "Build/4481139bb153f232e9c55b7a987e45ae.data.unityweb",
+      frameworkUrl: "Build/6e5594e7f725d419adea62104607cff8.framework.js.unityweb",
+      codeUrl: "Build/8d5facab3f57acd53a4af91e195e9c9f.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -261,10 +294,14 @@
         if (!settingsOpen) return;
         var inside = e.target && e.target.closest && e.target.closest("#settingsPanel, #settingsButton");
         if (type === "keydown" && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
-        if (inside) { if (type.indexOf("key") !== 0) e.stopPropagation(); return; }
+        if (inside) return; // (the panel and button keep their own clicks from the game, below)
         e.stopImmediatePropagation();
         if (type === "mousedown" || type === "touchstart") { e.preventDefault(); setSettingsOpen(false); }
       }, { capture: true, passive: false });
+    });
+    // Clicks and touches inside the panel work its controls but never reach the game.
+    ["mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      settingsPanel.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     });
     // Arrow keys on a slider move the slider, not you.
     ["keydown", "keyup", "keypress"].forEach(function (type) {
@@ -275,10 +312,59 @@
       settingsButton.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     });
 
+    // Online or offline (Online.cs). The game reports its state; the Settings buttons ask it to
+    // switch. Online can't be picked while the online server is full.
+    var online = { mode: "connecting", count: -1, max: 0 };
+    var onlineCount = document.getElementById("onlineCount"), onlineText = document.getElementById("onlineText"), onlineMode = document.getElementById("onlineMode");
+    var modeOnline = document.getElementById("modeOnline"), modeOffline = document.getElementById("modeOffline"), modeNote = document.getElementById("modeNote");
+    function showOnline() {
+      var full = online.max > 0 && online.count >= online.max;
+      onlineCount.classList.toggle("online", online.mode === "online");
+      onlineText.textContent = online.count >= 0 ? online.count + " online" : (online.mode === "connecting" ? "Connecting…" : "Offline");
+      onlineMode.textContent = online.mode === "offline" && online.count >= 0 ? "· You're offline" : "";
+      onlineMode.style.display = onlineMode.textContent ? "" : "none";
+      modeOnline.setAttribute("aria-pressed", online.mode !== "offline" ? "true" : "false");
+      modeOffline.setAttribute("aria-pressed", online.mode === "offline" ? "true" : "false");
+      modeOnline.disabled = online.mode === "connecting" || (online.mode === "offline" && full);
+      modeOffline.disabled = online.mode === "connecting";
+      modeNote.textContent = online.mode === "connecting" ? "Connecting…"
+        : online.mode === "online" ? "Playing with everyone online."
+        : full ? "Online is full (" + online.max + " players). Try again soon."
+        : "Playing on your own.";
+    }
+    window.onlineState = function (mode, count, max) {
+      online = { mode: mode, count: count, max: max };
+      showOnline();
+    };
+    function askMode(mode) {
+      if (!window.unityGame) return;
+      try { window.unityGame.SendMessage("Online", "SetMode", mode); } catch (e) {}
+    }
+    modeOnline.addEventListener("click", function () { if (online.mode === "offline") askMode("online"); });
+    modeOffline.addEventListener("click", function () { if (online.mode === "online") askMode("offline"); });
+    showOnline();
+
+    var noticeTimer = null, notice = document.getElementById("notice");
+    window.showNotice = function (text) {
+      notice.textContent = text;
+      notice.classList.add("shown");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(function () { notice.classList.remove("shown"); }, 6000);
+    };
+
+    // Testing only, and only on this computer: a separate test room for test players
+    // (?testroom=N), optionally with a smaller limit (?testmax=N). The real site ignores these.
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      var params = new URLSearchParams(location.search);
+      window.testRoom = parseInt(params.get("testroom"), 10) || 0;
+      window.testMaxPlayers = parseInt(params.get("testmax"), 10) || 0;
+    }
+
     function enterGame() {
       if (!ready || entered) return;
       entered = true;
       settingsButton.classList.add("shown");
+      onlineCount.classList.add("shown");
       sendSettings();
       capturePointer();
       window.gameCovered = false;
@@ -291,7 +377,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/c872f31bb381283d10dfc2a0557aec1c.loader.js";
+    script.src = "Build/b0d5b7d5901809991fa8032a9923db13.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

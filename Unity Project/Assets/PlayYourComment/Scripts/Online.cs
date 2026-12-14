@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Fusion;
+using Fusion.Sockets;
+using UnityEngine;
+
+namespace PlayYourComment
+{
+    /// <summary>
+    /// The online server: everyone playing online shares one room (Photon Fusion, shared mode)
+    /// and sees each other. You start online whenever you press Enter, unless the server is full
+    /// (or can't be reached), in which case a notice says so and you play offline, on your own.
+    /// Settings on the page switch between the two (online only while there's room). The page's
+    /// bottom-left corner shows how many people are online.
+    /// </summary>
+    public class Online : MonoBehaviour, INetworkRunnerCallbacks
+    {
+        /// <summary>The most people the online server takes at once (the Photon plan's limit).</summary>
+        public const int DefaultMaxPlayers = 20;
+        /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
+        public const int NetworkVersion = 1;
+        const string SessionName = "play-your-comment";
+        // Away this long without touching anything while online: you're moved offline, so you
+        // don't hold a place someone else could use.
+        const float IdleLimit = 600f;
+        // While offline, how often to look up how many people are online.
+        const float CheckEvery = 30f;
+
+        public static Online Instance { get; private set; }
+        /// <summary>Everyone in the online room, you included.</summary>
+        public static readonly List<NetworkPlayer> Players = new List<NetworkPlayer>();
+        /// <summary>Your own stand-in while online.</summary>
+        public static NetworkPlayer Local { get; internal set; }
+
+        public enum Mode { Offline, Connecting, Online }
+        public Mode Current { get; private set; } = Mode.Offline;
+
+        NetworkRunner m_Runner, m_Lobby;
+        int m_Count = -1; // people on the online server (-1: not known yet)
+        int m_MaxPlayers = DefaultMaxPlayers;
+        string m_Session;
+        bool m_Started, m_Leaving, m_Checking;
+        float m_NextCheck, m_LastInput;
+        string m_Reported;
+
+        bool Full => m_Count >= m_MaxPlayers;
+
+        public static Online Create()
+        {
+            var go = new GameObject("Online"); // the page sends SetMode to "Online"
+            return go.AddComponent<Online>();
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            // A test room (only possible on a test copy of the site on this computer; see index.html).
+            int testRoom = WebPage.TestRoom;
+            m_Session = SessionName + "-v" + NetworkVersion + (testRoom > 0 ? "-test" + testRoom : "");
+            if (testRoom > 0 && WebPage.TestMaxPlayers > 0) m_MaxPlayers = WebPage.TestMaxPlayers;
+        }
+
+        void Update()
+        {
+            if (WebPage.Covered) return; // still on the Enter screen
+            if (!m_Started)
+            {
+                // Pressing Enter always puts you online first.
+                m_Started = true;
+                m_LastInput = Time.unscaledTime;
+                GoOnline();
+                return;
+            }
+
+            if (Current == Mode.Online && m_Runner != null && m_Runner.IsRunning)
+            {
+                int n = 0;
+                foreach (var _ in m_Runner.ActivePlayers) n++;
+                m_Count = n;
+                if (AnyInput()) m_LastInput = Time.unscaledTime;
+                else if (Time.unscaledTime - m_LastInput > IdleLimit)
+                    GoOffline("You were away for a while, so you're playing offline now. Switch back in Settings.");
+            }
+            else if (Current == Mode.Offline && !m_Checking && Time.unscaledTime >= m_NextCheck)
+            {
+                CheckCount();
+            }
+            Report();
+        }
+
+        // ---- Switching ----
+
+        /// <summary>From the page's Settings: "online" or "offline".</summary>
+        public void SetMode(string mode)
+        {
+            if (Current == Mode.Connecting) return; // (the page waits too)
+            if (mode == "offline") { if (Current == Mode.Online) GoOffline(null); return; }
+            if (mode != "online" || Current != Mode.Offline) return;
+            if (Full) { WebPage.Notice("The online server is full right now. Try again in a bit."); return; }
+            m_LastInput = Time.unscaledTime;
+            GoOnline();
+        }
+
+        async void GoOnline()
+        {
+            Current = Mode.Connecting;
+            Report();
+            await StopLobby();
+            var go = new GameObject("Online Runner");
+            var runner = go.AddComponent<NetworkRunner>();
+            runner.ProvideInput = false;
+            runner.AddCallbacks(this);
+            m_Runner = runner;
+            StartGameResult result;
+            try
+            {
+                result = await runner.StartGame(new StartGameArgs
+                {
+                    GameMode = GameMode.Shared,
+                    SessionName = m_Session,
+                    PlayerCount = m_MaxPlayers,
+                    SceneManager = go.AddComponent<NetworkSceneManagerDefault>(),
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Online: couldn't connect: " + e.Message);
+                result = null;
+            }
+            if (m_Runner != runner) return; // switched offline while connecting
+            if (result == null || !result.Ok)
+            {
+                var reason = result != null ? result.ShutdownReason : ShutdownReason.Error;
+                Debug.LogWarning("Online: couldn't join: " + reason);
+                bool full = reason == ShutdownReason.GameIsFull || reason == ShutdownReason.MaxCcuReached;
+                if (full) m_Count = m_MaxPlayers;
+                Drop(runner);
+                SetOffline(full
+                    ? "The online server is full, so you're playing offline. You can switch back in Settings when there's room."
+                    : "Couldn't reach the online server, so you're playing offline. You can try again in Settings.");
+                return;
+            }
+            Current = Mode.Online;
+            var prefab = Resources.Load<NetworkObject>("NetworkPlayer");
+            var me = FindAnyObjectByType<Player>();
+            runner.Spawn(prefab, me != null ? me.transform.position : Vector3.zero, Quaternion.identity, runner.LocalPlayer);
+            Report();
+        }
+
+        void GoOffline(string notice)
+        {
+            var runner = m_Runner;
+            m_Runner = null;
+            if (runner != null)
+            {
+                m_Leaving = true;
+                Drop(runner);
+                m_Leaving = false;
+            }
+            SetOffline(notice);
+        }
+
+        void SetOffline(string notice)
+        {
+            bool wasOnline = Current == Mode.Online;
+            Current = Mode.Offline;
+            m_Runner = null;
+            Players.Clear();
+            Local = null;
+            if (wasOnline)
+            {
+                // You've left: the count goes down by you now, and is looked up again shortly.
+                m_Count = Mathf.Max(0, m_Count - 1);
+                m_NextCheck = Time.unscaledTime + 5f;
+            }
+            else m_NextCheck = Time.unscaledTime + CheckEvery; // (the server just said it's full)
+            if (notice != null) WebPage.Notice(notice);
+            Report();
+        }
+
+        static void Drop(NetworkRunner runner)
+        {
+            if (runner == null) return;
+            if (runner.IsRunning) runner.Shutdown();
+            else Destroy(runner.gameObject);
+        }
+
+        // ---- How many are online (while you're offline) ----
+
+        async void CheckCount()
+        {
+            m_Checking = true;
+            m_NextCheck = Time.unscaledTime + CheckEvery;
+            var go = new GameObject("Online Count");
+            var lobby = go.AddComponent<NetworkRunner>();
+            lobby.AddCallbacks(this);
+            m_Lobby = lobby;
+            m_ListArrived = false;
+            try
+            {
+                var result = await lobby.JoinSessionLobby(SessionLobby.Shared);
+                if (!result.Ok)
+                {
+                    // Every place on the Photon plan taken: that's full too.
+                    if (result.ShutdownReason == ShutdownReason.MaxCcuReached) m_Count = m_MaxPlayers;
+                }
+                else
+                {
+                    float until = Time.unscaledTime + 5f;
+                    while (!m_ListArrived && Time.unscaledTime < until && m_Lobby == lobby) await Task.Yield();
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("Online: couldn't look up the count: " + e.Message); }
+            if (m_Lobby == lobby) await StopLobby();
+            m_Checking = false;
+            Report();
+        }
+
+        bool m_ListArrived;
+
+        async Task StopLobby()
+        {
+            var lobby = m_Lobby;
+            m_Lobby = null;
+            if (lobby == null) return;
+            if (lobby.IsRunning) await lobby.Shutdown();
+            if (lobby != null) Destroy(lobby.gameObject);
+        }
+
+        public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList)
+        {
+            if (runner != m_Lobby) return;
+            int count = 0;
+            foreach (var s in sessionList) if (s.Name == m_Session) count = s.PlayerCount;
+            m_Count = count;
+            m_ListArrived = true;
+        }
+
+        public void OnShutdown(NetworkRunner runner, ShutdownReason reason)
+        {
+            if (runner != m_Runner || m_Leaving) return;
+            // Dropped out of the room (the connection went, or the page was out of sight too long).
+            if (Current == Mode.Online)
+                SetOffline("You lost connection to the online server, so you're playing offline. Switch back in Settings.");
+        }
+
+        // ---- The page ----
+
+        void Report()
+        {
+            string mode = Current == Mode.Online ? "online" : Current == Mode.Connecting ? "connecting" : "offline";
+            string state = mode + "|" + m_Count + "|" + m_MaxPlayers;
+            if (state == m_Reported) return;
+            m_Reported = state;
+            WebPage.OnlineState(mode, m_Count, m_MaxPlayers);
+        }
+
+        // Any key, mouse movement or click, or touch counts as playing.
+        static bool AnyInput()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.anyKey.isPressed) return true;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && (mouse.delta.ReadValue().sqrMagnitude > 0f || mouse.leftButton.isPressed)) return true;
+            var touch = UnityEngine.InputSystem.Touchscreen.current;
+            if (touch != null && touch.primaryTouch.press.isPressed) return true;
+            return false;
+        }
+
+        void OnDestroy()
+        {
+            if (m_Runner != null && m_Runner.IsRunning) m_Runner.Shutdown();
+            if (m_Lobby != null && m_Lobby.IsRunning) m_Lobby.Shutdown();
+        }
+
+        // ---- Photon events this doesn't need ----
+        public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
+        public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
+        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) { }
+        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
+        public void OnInput(NetworkRunner runner, NetworkInput input) { }
+        public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
+        public void OnConnectedToServer(NetworkRunner runner) { }
+        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) { }
+        public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
+        public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason) { }
+        public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message) { }
+        public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
+        public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
+        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
+        public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
+        public void OnSceneLoadDone(NetworkRunner runner) { }
+        public void OnSceneLoadStart(NetworkRunner runner) { }
+    }
+}

@@ -12,12 +12,20 @@ namespace PlayYourComment
         [DllImport("__Internal")] static extern int WebPage_Covered();
         [DllImport("__Internal")] static extern int WebPage_PointerLocked();
         [DllImport("__Internal")] static extern int WebPage_IsMobile();
+        [DllImport("__Internal")] static extern void WebPage_OnlineState(string mode, int count, int max);
+        [DllImport("__Internal")] static extern void WebPage_Notice(string text);
+        [DllImport("__Internal")] static extern int WebPage_TestRoom();
+        [DllImport("__Internal")] static extern int WebPage_TestMaxPlayers();
         public const bool InBrowser = true;
 #else
         static void WebPage_Ready() { }
         static int WebPage_Covered() => 0;
         static int WebPage_PointerLocked() => 0;
         static int WebPage_IsMobile() => 0;
+        static void WebPage_OnlineState(string mode, int count, int max) => UnityEngine.Debug.Log($"Online: {mode}, {count}/{max}");
+        static void WebPage_Notice(string text) => UnityEngine.Debug.Log("Notice: " + text);
+        static int WebPage_TestRoom() => 0;
+        static int WebPage_TestMaxPlayers() => 0;
         public const bool InBrowser = false;
 #endif
 
@@ -39,5 +47,17 @@ namespace PlayYourComment
 
         /// <summary>True on a phone or tablet (outside a browser: never).</summary>
         public static bool IsMobile => WebPage_IsMobile() != 0;
+
+        /// <summary>Online or offline (or connecting), and how many are online out of how many fit (-1: not known yet).</summary>
+        public static void OnlineState(string mode, int count, int max) => WebPage_OnlineState(mode, count, max);
+
+        /// <summary>A short message shown on screen for a few seconds.</summary>
+        public static void Notice(string text) => WebPage_Notice(text);
+
+        /// <summary>A test room number (0 = the real one). Only a copy of the site on this computer can set it.</summary>
+        public static int TestRoom => WebPage_TestRoom();
+
+        /// <summary>A smaller player limit for testing the full server (0 = the normal one; test rooms only).</summary>
+        public static int TestMaxPlayers => WebPage_TestMaxPlayers();
     }
 }

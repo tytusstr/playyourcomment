@@ -26,6 +26,9 @@ namespace PlayYourComment
         CharacterBody m_Body;
         Footsteps m_Footsteps;
         float m_Yaw, m_Pitch, m_FallSpeed;
+        /// <summary>Which way you face (degrees) and how fast you move along the ground (m/s), shared online.</summary>
+        public float Yaw => m_Yaw;
+        public float GroundSpeed { get; private set; }
         float m_Sensitivity = 1f;
 
         // Called by the page's Settings panel (index.html) through SendMessage.
@@ -131,6 +134,7 @@ namespace PlayYourComment
 
             Vector3 v = m_Controller.velocity;
             float groundSpeed = new Vector2(v.x, v.z).magnitude;
+            GroundSpeed = groundSpeed;
             if (m_Body != null) m_Body.SetSpeed(groundSpeed);
             if (m_Footsteps != null) m_Footsteps.Step(groundSpeed, m_Controller.isGrounded, RunSpeed);
         }

@@ -20,6 +20,7 @@ namespace PlayYourComment
             floor.follow = player.transform;
 
             if (phone) player.touch = TouchControls.Create();
+            Online.Create(); // joins the online server once you press Enter
 
             StartCoroutine(TellPageWhenDrawn());
         }

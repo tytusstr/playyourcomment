@@ -49,8 +49,7 @@ namespace PlayYourComment
         bool m_ShownCrown;
         float m_SpawnedAt;
         // Chat from this player: at most a few messages every few seconds.
-        float m_ChatWindow;
-        int m_ChatCount;
+        readonly System.Collections.Generic.Queue<float> m_ChatTimes = new System.Collections.Generic.Queue<float>();
 
         public override void Spawned()
         {
@@ -85,7 +84,7 @@ namespace PlayYourComment
             {
                 StartCoroutine(AnnounceJoin());
                 var me = Online.Local;
-                if (me != null && me.IsOldest()) me.StartCoroutine(me.SendChatTo(Object.StateAuthority));
+                if (me != null && me.IsOldest()) me.StartCoroutine(me.SendChatTo(Object.StateAuthority, Time.realtimeSinceStartup));
             }
         }
 
@@ -139,15 +138,19 @@ namespace PlayYourComment
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
         void RPC_Chat(string message)
         {
-            if (HasStateAuthority) { Chat.Message(Online.MyName, Online.IAmOwner, message); return; }
+            if (HasStateAuthority) { if (AllowChat()) Chat.Message(Online.MyName, Online.IAmOwner, message); return; }
             if (!Shown || !AllowChat()) return;
             Chat.Message(DisplayName, Crown, message);
         }
 
+        // Three messages every ten seconds each (a changed copy of the game sending more: ignored).
         bool AllowChat()
         {
-            if (Time.unscaledTime > m_ChatWindow) { m_ChatWindow = Time.unscaledTime + 5f; m_ChatCount = 0; }
-            return ++m_ChatCount <= 5;
+            float now = Time.unscaledTime;
+            while (m_ChatTimes.Count > 0 && now - m_ChatTimes.Peek() >= Chat.Window) m_ChatTimes.Dequeue();
+            if (m_ChatTimes.Count >= Chat.MaxPerWindow) return false;
+            m_ChatTimes.Enqueue(now);
+            return true;
         }
 
         // Someone new: what's been said so far (only the one who's been here longest sends it).
@@ -176,7 +179,8 @@ namespace PlayYourComment
             return true;
         }
 
-        IEnumerator SendChatTo(PlayerRef player)
+        // Everything said before they arrived (what's said after that reaches them as it happens).
+        IEnumerator SendChatTo(PlayerRef player, float arrived)
         {
             yield return new WaitForSeconds(2f); // (give them a moment to finish joining)
             var lines = new System.Collections.Generic.List<Chat.Line>(Chat.History);
@@ -184,6 +188,7 @@ namespace PlayYourComment
             foreach (var l in lines)
             {
                 if (Object == null || !Object.IsValid) yield break;
+                if (l.time >= arrived - 0.05f) continue;
                 RPC_ChatFor(player, (byte)l.kind, l.name ?? "", l.crown, l.oldName ?? "", l.oldCrown, l.text ?? "", Chat.Age(l));
                 if (++sent % 10 == 0) yield return null;
             }

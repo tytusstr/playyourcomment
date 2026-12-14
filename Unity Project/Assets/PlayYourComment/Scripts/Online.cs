@@ -68,6 +68,7 @@ namespace PlayYourComment
         void Awake()
         {
             Instance = this;
+            Chat.Prepare();
             // A test room (only possible on a test copy of the site on this computer; see index.html).
             int testRoom = WebPage.TestRoom;
             m_Session = SessionName + "-v" + NetworkVersion + (testRoom > 0 ? "-test" + testRoom : "");
@@ -266,6 +267,7 @@ namespace PlayYourComment
             if (me != null) me.ReturnToStart();
             var prefab = Resources.Load<NetworkObject>("NetworkPlayer");
             runner.Spawn(prefab, Vector3.zero, Quaternion.identity, runner.LocalPlayer);
+            Chat.Joined(MyName, IAmOwner); // "[you joined]" and the bell, on your own screen too
             Report();
         }
 

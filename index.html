@@ -332,9 +332,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/e95add00acd057ad668da0811c1225c4.data.unityweb" : "Build/6f97b427a2794d0f044b39b8df329b13.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/b9d5a54b819e8cae40054611e281fd1b.data.unityweb" : "Build/27b32877c8816215c17b1d551311de5e.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/bce321659eb1da8b9a4aee181a69064c.wasm.unityweb",
+      codeUrl: "Build/cff27991080949dba672be5b3b3f48a0.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -859,9 +859,10 @@
     }
     chatOnBtn.addEventListener("click", function () { setChatOn(true); });
     chatOffBtn.addEventListener("click", function () { setChatOn(false); });
+    // When it was said: [just now], [5m ago], [1h 23m ago], [2d 3h ago].
     function ago(line) {
-      var minutes = Math.floor((Date.now() - line.t) / 60000);
-      return minutes >= 60 ? "  [" + Math.floor(minutes / 60) + "h ago]" : minutes >= 1 ? "  [" + minutes + "m ago]" : "";
+      var m = Math.floor((Date.now() - line.t) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+      return "  [" + (m < 1 ? "just now" : h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
     }
     function who(name, crown) {
       var span = document.createElement("span");
@@ -888,11 +889,15 @@
     chatList.addEventListener("scroll", chatScrolled, { passive: true });
     window.chatLine = function (kind, name, oldName, text, age, crowns) {
       var line = { kind: kind, name: name, oldName: oldName, text: text, crown: crowns, t: Date.now() - Math.max(0, age) * 1000, el: document.createElement("div") };
-      line.el.className = "chatLine" + (chatCount++ % 2 ? " odd" : "") + (kind !== 0 ? " system" : "");
+      line.el.className = "chatLine" + (kind !== 0 ? " system" : "");
       drawLine(line);
-      chatLines.push(line);
-      chatList.appendChild(line.el);
-      while (chatLines.length > 100) chatLines.shift().el.remove();
+      // In the order they were said (what was said before you came arrives a moment after you do).
+      var at = chatLines.length;
+      while (at > 0 && chatLines[at - 1].t > line.t) at--;
+      chatLines.splice(at, 0, line);
+      chatList.insertBefore(line.el, at + 1 < chatLines.length ? chatLines[at + 1].el : null);
+      while (chatLines.length > 200) chatLines.shift().el.remove(); // (only the last 200)
+      chatLines.forEach(function (l, i) { l.el.classList.toggle("odd", i % 2 === 1); });
       if (chatSticky) chatList.scrollTop = chatList.scrollHeight;
       chatScrolled();
     };
@@ -915,15 +920,28 @@
       if (document.activeElement === chatInput) chatInput.blur();
       canvas.focus({ preventScroll: true });
     };
+    // At most 3 messages every 10 seconds (everyone's game ignores more than that anyway).
+    var chatSent = [];
     window.sendChat = function () {
       var text = chatInput.value.trim().slice(0, 225);
+      var now = Date.now();
+      chatSent = chatSent.filter(function (t) { return now - t < 10000; });
+      if (text && chatSent.length >= 3) {
+        chatLimit.textContent = "Slow down: 3 messages every 10 seconds.";
+        chatLimit.classList.add("shown");
+        return; // (the box stays open with your message)
+      }
+      if (text) chatSent.push(now);
       if (text && window.unityGame) {
         try { window.unityGame.SendMessage("Online", "SendChat", text); } catch (e) {}
         if (!atBottom()) glideToBottom();
       }
       window.closeChat();
     };
-    chatInput.addEventListener("input", function () { chatLimit.classList.toggle("shown", chatInput.value.length >= 225); });
+    chatInput.addEventListener("input", function () {
+      chatLimit.textContent = "That's the most a message can hold (225 characters).";
+      chatLimit.classList.toggle("shown", chatInput.value.length >= 225);
+    });
     // Computer: clicking away closes it. (Phones keep it open until Send.)
     chatInput.addEventListener("blur", function () { if (!touchChat) setTimeout(function () { if (document.activeElement !== chatInput) window.closeChat(); }, 0); });
     document.getElementById("chatSend").addEventListener("click", window.sendChat);
@@ -1058,7 +1076,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/ab0eb876d249a1132c0122d7c46cf007.loader.js";
+    script.src = "Build/c04a0a93d7ea029d89540925b9cc5d7d.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

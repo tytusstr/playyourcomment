@@ -13,7 +13,10 @@ namespace PlayYourComment
     /// </summary>
     public static class Chat
     {
-        public const int MaxLength = 225, MaxKept = 100;
+        public const int MaxLength = 225, MaxKept = 200;
+        /// <summary>At most this many messages from one person every Window seconds (more are ignored by everyone).</summary>
+        public const int MaxPerWindow = 3;
+        public const float Window = 10f;
 
         public enum Kind { Message = 0, Joined = 1, Renamed = 2 }
 
@@ -98,7 +101,8 @@ namespace PlayYourComment
             WebPage.ChatLine((int)l.kind, l.name, l.oldName, l.text, Age(l), crowns);
         }
 
-        static void Play(bool joined)
+        /// <summary>Loads the two sounds up front (in a browser, a sound's very first play is silent if it isn't loaded yet).</summary>
+        public static void Prepare()
         {
             if (s_Sound == null)
             {
@@ -109,7 +113,14 @@ namespace PlayYourComment
                 s_Sound.spatialBlend = 0f;
                 s_JoinClip = Resources.Load<AudioClip>("Sounds/Player Joined");
                 s_MessageClip = Resources.Load<AudioClip>("Sounds/Chat Message");
+                if (s_JoinClip != null) s_JoinClip.LoadAudioData();
+                if (s_MessageClip != null) s_MessageClip.LoadAudioData();
             }
+        }
+
+        static void Play(bool joined)
+        {
+            Prepare();
             var clip = joined ? s_JoinClip : s_MessageClip;
             if (clip != null) s_Sound.PlayOneShot(clip, joined ? 0.55f : 0.45f);
         }

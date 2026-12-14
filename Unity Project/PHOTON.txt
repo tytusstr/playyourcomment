@@ -1,0 +1,3 @@
+The Photon Fusion SDK is not included here (Photon's license doesn't allow sharing it).
+To build this project, download Photon Fusion 2 (2.1.x) from photonengine.com into Assets/Photon,
+then set your own App ID in Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.

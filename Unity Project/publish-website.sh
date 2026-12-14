@@ -17,6 +17,14 @@ for f in "$DST"/Build/*; do
   name="$(basename "$f")"
   if ! grep -q "Build/$name" <<<"$NEW_INDEX" && ! grep -q "Build/$name" <<<"$PREV_INDEX"; then rm -f "$f"; fi
 done
-for d in Assets Packages ProjectSettings; do rsync -a --delete "$SRC/$d/" "$DST/Unity Project/$d/"; done
+# Photon's SDK (Assets/Photon) is left out: its license lets us use it in the game but not
+# give its code out. To build from this copy, download Photon Fusion 2 into Assets/Photon first.
+rsync -a --delete --delete-excluded --exclude "/Photon/" --exclude "/Photon.meta" "$SRC/Assets/" "$DST/Unity Project/Assets/"
+for d in Packages ProjectSettings; do rsync -a --delete "$SRC/$d/" "$DST/Unity Project/$d/"; done
+cat > "$DST/Unity Project/PHOTON.txt" <<'EOF'
+The Photon Fusion SDK is not included here (Photon's license doesn't allow sharing it).
+To build this project, download Photon Fusion 2 (2.1.x) from photonengine.com into Assets/Photon,
+then set your own App ID in Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.
+EOF
 cp "$SRC/publish-website.sh" "$DST/Unity Project/"
 echo "Build files now:"; ls "$DST/Build"

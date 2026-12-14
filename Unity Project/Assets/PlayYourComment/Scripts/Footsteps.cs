@@ -66,10 +66,11 @@ namespace PlayYourComment
             // (Always watch the feet, so they're ready the moment a sprint starts.)
             bool leftDown = m_LeftFoot != null && Landed(m_LeftFoot, m_Left);
             bool rightDown = m_RightFoot != null && Landed(m_RightFoot, m_Right);
-            bool sprinting = speed > (walkSpeed + runSpeed) / 2f && m_LeftFoot != null && m_RightFoot != null;
+            // Walking or sprinting: a step each time a foot comes down, so the sound matches the animation.
+            bool sprinting = speed > 0.2f && m_LeftFoot != null && m_RightFoot != null;
             if (sprinting)
             {
-                if (grounded && (leftDown || rightDown)) { Play(1f); if (!m_SaidFeet) { m_SaidFeet = true; Debug.Log("Footsteps: sprint steps timed by the feet"); } }
+                if (grounded && (leftDown || rightDown)) { Play(Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(walkSpeed, runSpeed, speed))); if (!m_SaidFeet) { m_SaidFeet = true; Debug.Log("Footsteps: steps timed by the feet"); } }
                 m_Travelled = 0f;
                 return;
             }

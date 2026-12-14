@@ -45,6 +45,11 @@ namespace PlayYourComment
         ChangeDetector m_Changes;
         int m_OwnerVersion = -1;
         bool m_Unproved;          // has the owner's name, not (yet) proved to be them
+        // Proved to be the owner, once: stays so while they're here (their page's proof can go
+        // stale for a while, e.g. while their browser tab is in the background).
+        bool m_Proved;
+        float m_OwnerSkinSince = -1f; // when they put on the owner's character (unproved, they're hidden a moment first)
+        bool m_Hidden;
         string m_ShownName;       // the name everyone last saw (null until it has settled)
         bool m_ShownCrown;
         float m_SpawnedAt;
@@ -88,7 +93,14 @@ namespace PlayYourComment
             }
         }
 
-        bool ProvedOwner => Online.OwnerActor > 0 && PlayerId == Online.OwnerActor;
+        bool ProvedOwner
+        {
+            get
+            {
+                if (!m_Proved && Online.OwnerActor > 0 && PlayerId == Online.OwnerActor) m_Proved = true;
+                return m_Proved;
+            }
+        }
 
         // Their character; the owner's special one only once they're proved to be the owner.
         int ShownCharacter() => CharacterBody.Valid(Character, ProvedOwner);
@@ -98,7 +110,7 @@ namespace PlayYourComment
         {
             m_OwnerVersion = Online.OwnerVersion;
             string name = NameRules.ForDisplay(Name.ToString());
-            bool owner = Online.OwnerActor > 0 && PlayerId == Online.OwnerActor;
+            bool owner = ProvedOwner;
             m_Unproved = NameRules.Reserved(name) && !owner;
             if (m_Unproved) name = "";
             Crown = owner;
@@ -213,7 +225,7 @@ namespace PlayYourComment
         void Share()
         {
             if (m_Me == null) return;
-            Character = (byte)m_Me.Character;
+            Character = (byte)m_Me.SharedCharacter;
             Position = m_Me.transform.position;
             Yaw = m_Me.Yaw;
             Speed = m_Me.GroundSpeed;
@@ -241,7 +253,22 @@ namespace PlayYourComment
             {
                 Destroy(m_Body.gameObject);
                 m_Body = CharacterBody.Create(transform, shadowOnly: false, ShownCharacter());
+                m_Hidden = false;
                 if (m_Body == null) return;
+            }
+            // Someone in the owner's character who isn't proved yet: hidden for a few seconds while
+            // the proof arrives (so the owner never shows up as someone else), then shown as usual.
+            bool waiting = false;
+            if (Character == CharacterBody.OwnerSkin && !ProvedOwner)
+            {
+                if (m_OwnerSkinSince < 0f) m_OwnerSkinSince = Time.unscaledTime;
+                waiting = Time.unscaledTime - m_OwnerSkinSince < 8f;
+            }
+            else m_OwnerSkinSince = -1f;
+            if (waiting != m_Hidden)
+            {
+                m_Hidden = waiting;
+                foreach (var r in m_Body.GetComponentsInChildren<Renderer>()) r.enabled = !waiting;
             }
             CheckRename(nameChanged);
 

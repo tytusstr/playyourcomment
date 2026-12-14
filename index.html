@@ -363,9 +363,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/b803dafee8ae5bd1cf82a014e18256a4.data.unityweb" : "Build/fbfd943eb479525fd032064cb447bf31.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/88837ed035e45b1d96e57b7c45405432.data.unityweb" : "Build/87986f814bfc5c55457c3085ec4f642b.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/1e66ca6d329ab25f46bbe4eb1bf07f2d.wasm.unityweb",
+      codeUrl: "Build/c2cd99a0fd95ecaa53847eb1f36e0d29.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -450,16 +450,16 @@
       } catch (e) {}
     }
 
-    // Your character (Settings' Character tab): one of the game's characters, picked at random
-    // the first time and then remembered here. The owner also has their own special one (the
-    // last), only once the page has proved it's them; it's theirs to pick or not.
+    // Your character (Settings' Character tab). The one you pick is remembered here. Until you
+    // pick one: a random one each visit, or for the owner (signed in with their private link)
+    // their own special one, the suit (the last; it's theirs to keep or change).
     var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
-    var pageIsOwner = false;
-    var character = loadSetting("character", NaN);
-    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character))) {
-      character = Math.floor(Math.random() * CHARACTERS);
-      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
-    }
+    var hasOwnerLink = false;
+    try { hasOwnerLink = !!localStorage.getItem("pyc.owner") || /[#&]owner=/.test(location.hash); } catch (e) {}
+    var pageIsOwner = hasOwnerLink; // (the game itself only allows the suit once the owner is proved)
+    var character = loadSetting("skin", NaN);
+    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character)) || (character === CHARACTERS && !hasOwnerLink))
+      character = hasOwnerLink ? CHARACTERS : Math.floor(Math.random() * CHARACTERS);
     var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
     var characterTab = false;
     function characterCount() { return CHARACTERS + (pageIsOwner ? 1 : 0); }
@@ -471,7 +471,7 @@
     function stepCharacter(d) {
       var n = characterCount();
       character = ((character + d) % n + n) % n;
-      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
+      try { localStorage.setItem("pyc.skin", String(character)); } catch (e) {}
       showCharacter();
       if (window.unityGame) try { window.unityGame.SendMessage("Player", "SetCharacter", character); } catch (e) {}
     }
@@ -1173,7 +1173,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/80517b909d716353035c404b944d41d0.loader.js";
+    script.src = "Build/ef17537e5629bf9e31668ef30b0087d7.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

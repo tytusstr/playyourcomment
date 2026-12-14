@@ -458,16 +458,16 @@
       } catch (e) {}
     }
 
-    // Your character (Settings' Character tab): one of the game's characters, picked at random
-    // the first time and then remembered here. The owner also has their own special one (the
-    // last), only once the page has proved it's them; it's theirs to pick or not.
+    // Your character (Settings' Character tab). The one you pick is remembered here. Until you
+    // pick one: a random one each visit, or for the owner (signed in with their private link)
+    // their own special one, the suit (the last; it's theirs to keep or change).
     var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
-    var pageIsOwner = false;
-    var character = loadSetting("character", NaN);
-    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character))) {
-      character = Math.floor(Math.random() * CHARACTERS);
-      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
-    }
+    var hasOwnerLink = false;
+    try { hasOwnerLink = !!localStorage.getItem("pyc.owner") || /[#&]owner=/.test(location.hash); } catch (e) {}
+    var pageIsOwner = hasOwnerLink; // (the game itself only allows the suit once the owner is proved)
+    var character = loadSetting("skin", NaN);
+    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character)) || (character === CHARACTERS && !hasOwnerLink))
+      character = hasOwnerLink ? CHARACTERS : Math.floor(Math.random() * CHARACTERS);
     var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
     var characterTab = false;
     function characterCount() { return CHARACTERS + (pageIsOwner ? 1 : 0); }
@@ -479,7 +479,7 @@
     function stepCharacter(d) {
       var n = characterCount();
       character = ((character + d) % n + n) % n;
-      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
+      try { localStorage.setItem("pyc.skin", String(character)); } catch (e) {}
       showCharacter();
       if (window.unityGame) try { window.unityGame.SendMessage("Player", "SetCharacter", character); } catch (e) {}
     }

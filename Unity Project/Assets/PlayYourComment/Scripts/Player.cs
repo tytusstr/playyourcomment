@@ -34,6 +34,8 @@ namespace PlayYourComment
         public int Character { get; private set; }
         // The one you picked; the owner's special one only counts once you're proved to be the owner.
         int m_Wanted;
+        /// <summary>The character others see you as: the one you picked (they check the owner's one themselves).</summary>
+        public int SharedCharacter => m_Wanted;
         CharacterPreview m_Preview;
         float m_Sensitivity = 1f;
         // A jump pressed a moment before landing still happens on landing (so presses aren't lost).

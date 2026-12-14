@@ -8,8 +8,8 @@ namespace PlayYourComment
     /// </summary>
     public class Footsteps : MonoBehaviour
     {
-        const float WalkStride = 1.25f; // metres between steps
-        const float RunStride = 1.95f;
+        const float WalkStride = 0.72f; // metres between steps (a real walking step)
+        const float RunStride = 1.45f;  // (a sprinting step)
         const float Volume = 0.45f;
 
         AudioSource m_Source;
@@ -28,19 +28,19 @@ namespace PlayYourComment
         }
 
         /// <summary>Called every frame with how fast you're moving along the ground.</summary>
-        public void Step(float speed, bool grounded, float runSpeed)
+        public void Step(float speed, bool grounded, float walkSpeed, float runSpeed)
         {
-            if (!grounded || speed < 0.3f)
+            if (!grounded || speed < 0.2f)
             {
                 // Standing still: the next move starts with a step soon.
                 m_Travelled = Mathf.Min(m_Travelled, WalkStride * 0.6f);
                 return;
             }
-            float stride = Mathf.Lerp(WalkStride, RunStride, Mathf.InverseLerp(2.4f, runSpeed, speed));
+            float stride = Mathf.Lerp(WalkStride, RunStride, Mathf.InverseLerp(walkSpeed, runSpeed, speed));
             m_Travelled += speed * Time.deltaTime;
             if (m_Travelled < stride) return;
             m_Travelled -= stride;
-            Play(speed > 4f ? 1f : 0.8f);
+            Play(Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(walkSpeed, runSpeed, speed))); // louder when sprinting
         }
 
         void Play(float loudness)

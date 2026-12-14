@@ -332,9 +332,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/97161e590018531df0ddc3de474db492.data.unityweb" : "Build/9be7c837b618d74e3dda34e6ecce5329.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/e95add00acd057ad668da0811c1225c4.data.unityweb" : "Build/6f97b427a2794d0f044b39b8df329b13.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/104fa5be6fbee1f9beb711cb0331616c.wasm.unityweb",
+      codeUrl: "Build/bce321659eb1da8b9a4aee181a69064c.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -1013,7 +1013,7 @@
       ownerAsked = Date.now();
       var session = me.session;
       fetch(DB_URL + "owner.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (o) {
-        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 600000;
+        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 90000;
         if (window.unityGame && me.session === session) try { window.unityGame.SendMessage("Online", "OwnerInfo", here ? o.actor + "|" + o.session : ""); } catch (e) {}
       }).catch(function () {});
     };
@@ -1058,7 +1058,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/b3ce503f63bb94ff28081074b80377c4.loader.js";
+    script.src = "Build/ab0eb876d249a1132c0122d7c46cf007.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

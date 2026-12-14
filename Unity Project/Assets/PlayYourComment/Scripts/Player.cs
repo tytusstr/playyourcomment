@@ -12,8 +12,8 @@ namespace PlayYourComment
     public class Player : MonoBehaviour
     {
         public const float EyeHeight = 1.62f;
-        const float WalkSpeed = 2.4f;
-        const float RunSpeed = 6.5f;
+        const float WalkSpeed = 1.35f; // an ordinary walk (matches the walking animation)
+        const float RunSpeed = 4.5f;   // sprint: Shift, or the phone's sprint button (matches the sprint animation)
         const float Gravity = 20f;
         const float JumpSpeed = 6.5f; // about a 1 m hop
         // Degrees per pixel of mouse / finger movement.
@@ -153,8 +153,8 @@ namespace PlayYourComment
                 // Phone: push the stick a little to walk slowly, all the way out to run.
                 Vector2 stick = touch.Joystick.Value;
                 input = stick.normalized;
-                float push = stick.magnitude;
-                speed = push > 0.9f ? RunSpeed : WalkSpeed * Mathf.Clamp01(push / 0.9f);
+                float push = Mathf.Clamp01(stick.magnitude / 0.9f);
+                speed = (touch.Sprinting ? RunSpeed : WalkSpeed) * push; // push a little to go slowly
             }
 
             Vector3 move = (transform.forward * input.y + transform.right * input.x) * speed;
@@ -168,7 +168,7 @@ namespace PlayYourComment
             float groundSpeed = new Vector2(v.x, v.z).magnitude;
             GroundSpeed = groundSpeed;
             if (m_Body != null) m_Body.SetSpeed(groundSpeed);
-            if (m_Footsteps != null) m_Footsteps.Step(groundSpeed, m_Controller.isGrounded, RunSpeed);
+            if (m_Footsteps != null) m_Footsteps.Step(groundSpeed, m_Controller.isGrounded, WalkSpeed, RunSpeed);
         }
     }
 }

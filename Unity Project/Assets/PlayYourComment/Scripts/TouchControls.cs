@@ -8,7 +8,7 @@ namespace PlayYourComment
     /// <summary>
     /// Phone controls: a joystick that appears wherever your thumb lands on the left half of the
     /// screen, the right half turns finger drags into looking around, and a small button on the
-    /// right jumps.
+    /// right jumps, and the one beside it turns sprinting on and off.
     /// </summary>
     public class TouchControls : MonoBehaviour
     {
@@ -21,6 +21,9 @@ namespace PlayYourComment
         /// <summary>True while a finger is on the jump button (keeps jumping).</summary>
         public bool JumpHeld => m_JumpFingers > 0;
         int m_JumpFingers;
+        /// <summary>On while the sprint button is switched on: the joystick sprints instead of walking.</summary>
+        public bool Sprinting { get; private set; }
+        Image m_SprintBack;
 
         public static TouchControls Create()
         {
@@ -89,6 +92,26 @@ namespace PlayYourComment
             arrowImage.color = new Color(1f, 1f, 1f, 0.85f);
             arrowImage.raycastTarget = false;
             jumpGo.AddComponent<JumpButton>().controls = controls;
+
+            // Beside it: sprint, on or off (brighter while on).
+            var sprintGo = new GameObject("Sprint", typeof(RectTransform));
+            var sprintRect = (RectTransform)sprintGo.transform;
+            sprintRect.SetParent(canvasGo.transform, false);
+            sprintRect.anchorMin = sprintRect.anchorMax = new Vector2(1f, 0f);
+            sprintRect.sizeDelta = new Vector2(150f, 150f);
+            sprintRect.anchoredPosition = new Vector2(-385f, 330f);
+            controls.m_SprintBack = sprintGo.AddComponent<Image>();
+            controls.m_SprintBack.sprite = circle;
+            controls.m_SprintBack.color = new Color(1f, 1f, 1f, 0.22f);
+            var manGo = new GameObject("Runner", typeof(RectTransform));
+            var man = (RectTransform)manGo.transform;
+            man.SetParent(sprintRect, false);
+            man.sizeDelta = new Vector2(84f, 84f);
+            var manImage = manGo.AddComponent<Image>();
+            manImage.sprite = RunnerSprite();
+            manImage.color = new Color(1f, 1f, 1f, 0.85f);
+            manImage.raycastTarget = false;
+            sprintGo.AddComponent<SprintButton>().controls = controls;
             return controls;
         }
 
@@ -122,6 +145,51 @@ namespace PlayYourComment
             public void OnPointerDown(PointerEventData e) { controls.m_Jump = true; controls.m_JumpFingers++; }
             public void OnPointerUp(PointerEventData e) => controls.m_JumpFingers = Mathf.Max(0, controls.m_JumpFingers - 1);
             void OnDisable() => controls.m_JumpFingers = 0;
+        }
+
+        /// <summary>Switches sprinting on or off the moment a finger touches it.</summary>
+        class SprintButton : MonoBehaviour, IPointerDownHandler
+        {
+            public TouchControls controls;
+            public void OnPointerDown(PointerEventData e)
+            {
+                controls.Sprinting = !controls.Sprinting;
+                controls.m_SprintBack.color = new Color(1f, 1f, 1f, controls.Sprinting ? 0.5f : 0.22f);
+            }
+        }
+
+        // A little running man (head and stick limbs), white with soft edges, made once.
+        static Sprite s_Runner;
+        static Sprite RunnerSprite()
+        {
+            if (s_Runner != null) return s_Runner;
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Runner", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            Vector2 V(float x, float y) => new Vector2(x, y);
+            // Limbs as joined lines: body, front arm, back arm, front leg, back leg.
+            var lines = new[]
+            {
+                (V(55, 66), V(45, 44)),
+                (V(54, 63), V(64, 53)), (V(64, 53), V(74, 59)),
+                (V(53, 63), V(41, 59)), (V(41, 59), V(34, 49)),
+                (V(45, 44), V(57, 33)), (V(57, 33), V(53, 16)),
+                (V(45, 44), V(35, 32)), (V(35, 32), V(21, 30)),
+            };
+            Vector2 head = V(60, 78);
+            const float half = 5f, headRadius = 7.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    float d = Vector2.Distance(p, head) - headRadius + half;
+                    foreach (var (a, b) in lines) d = Mathf.Min(d, SegmentDistance(p, a, b));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(half - d + 0.5f) * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            s_Runner = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return s_Runner;
         }
 
         // An upward arrowhead (^), white with soft edges, made once.

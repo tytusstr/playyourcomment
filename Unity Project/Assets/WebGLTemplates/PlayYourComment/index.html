@@ -1021,7 +1021,7 @@
       ownerAsked = Date.now();
       var session = me.session;
       fetch(DB_URL + "owner.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (o) {
-        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 600000;
+        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 90000;
         if (window.unityGame && me.session === session) try { window.unityGame.SendMessage("Online", "OwnerInfo", here ? o.actor + "|" + o.session : ""); } catch (e) {}
       }).catch(function () {});
     };

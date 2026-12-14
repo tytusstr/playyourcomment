@@ -209,7 +209,8 @@
 
     // Settings (top right): field of view and look sensitivity, remembered in this browser and
     // passed to the game (Player.SetFieldOfView / SetSensitivity).
-    var DEFAULTS = { fov: 70, sensitivity: 1 };
+    // Phones start wider (90°), computers at 70°; sensitivity starts at 1 on both.
+    var DEFAULTS = { fov: window.isMobileDevice() ? 90 : 70, sensitivity: 1 };
     var settingsButton = document.getElementById("settingsButton"), settingsPanel = document.getElementById("settingsPanel");
     var fovInput = document.getElementById("fov"), sensInput = document.getElementById("sensitivity");
     var settingsOpen = false;

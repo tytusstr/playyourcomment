@@ -61,8 +61,25 @@ namespace PlayYourComment
         }
 
         /// <summary>Called every frame with how fast you're moving along the ground.</summary>
+        // Landing from a jump or a fall makes a step too.
+        bool m_WasGrounded = true;
+        float m_AirTime;
+
         public void Step(float speed, bool grounded, float walkSpeed, float runSpeed)
         {
+            if (!grounded) m_AirTime += Time.deltaTime;
+            else
+            {
+                if (!m_WasGrounded && m_AirTime > 0.15f)
+                {
+                    Play(0.9f);
+                    m_Travelled = 0f;
+                    m_Left.raised = m_Right.raised = false; // (no second step from the feet a moment later)
+                }
+                m_AirTime = 0f;
+            }
+            m_WasGrounded = grounded;
+
             // (Always watch the feet, so they're ready the moment a sprint starts.)
             bool leftDown = m_LeftFoot != null && Landed(m_LeftFoot, m_Left);
             bool rightDown = m_RightFoot != null && Landed(m_RightFoot, m_Right);

@@ -13,6 +13,14 @@ namespace PlayYourComment
             EditorApplication.EnterPlaymode();
         }
 
+        [MenuItem("Tools/Play Your Comment/Record Platform Reel")]
+        static void RecordPlatform()
+        {
+            if (EditorApplication.isPlaying) return;
+            ReelDirector.Request(3);
+            EditorApplication.EnterPlaymode();
+        }
+
         [MenuItem("Tools/Play Your Comment/Record Day 1 Edit")]
         static void RecordDay1()
         {

@@ -25,7 +25,7 @@ namespace PlayYourComment
         const float Area = 9f;      // they stay within this distance of the middle
 
         public static bool Requested => SessionState.GetInt(RequestKey, 0) != 0;
-        /// <summary>0: nothing, 1: the crowd reel, 2: the Day 1 edit (ReelDay1).</summary>
+        /// <summary>0: nothing, 1: the crowd reel, 2: the Day 1 edit (ReelDay1), 3: the platform reel (ReelPlatform).</summary>
         public static void Request(int style) => SessionState.SetInt(RequestKey, style);
 
         class Walker
@@ -46,6 +46,7 @@ namespace PlayYourComment
             int style = SessionState.GetInt(RequestKey, 0);
             Request(0);
             if (style == 2) { ReelDay1.Begin(player, floor); return; }
+            if (style == 3) { ReelPlatform.Begin(player, floor); return; }
             player.gameObject.SetActive(false); // no first-person view, no footsteps
             var director = new GameObject("Reel Director").AddComponent<ReelDirector>();
             var cam = new GameObject("Reel Camera");

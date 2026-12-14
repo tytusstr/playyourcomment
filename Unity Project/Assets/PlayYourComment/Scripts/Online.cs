@@ -19,7 +19,7 @@ namespace PlayYourComment
         /// <summary>The most people the online server takes at once: the Photon app is on the free 20 CCU plan (everyone connected counts).</summary>
         public const int DefaultMaxPlayers = 20;
         /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
-        public const int NetworkVersion = 3;
+        public const int NetworkVersion = 4;
         const string SessionName = "play-your-comment";
         // Away this long without touching anything while online: you're moved offline, so you
         // don't hold a place someone else could use.
@@ -35,6 +35,16 @@ namespace PlayYourComment
 
         /// <summary>Your name, as others see it ("" until you've given one). Set by the page (SetName).</summary>
         public static string MyName { get; private set; } = "";
+
+        /// <summary>True when this page has proved it's the owner's (their private link): the owner's name and the crown.</summary>
+        public static bool IAmOwner { get; private set; }
+        /// <summary>Who the owner is in this room right now (from the page; -1: not here or not known).</summary>
+        public static int OwnerActor { get; private set; } = -1;
+        /// <summary>Goes up whenever OwnerActor changes, so names are checked again.</summary>
+        public static int OwnerVersion { get; private set; }
+        /// <summary>True once you've been online a couple of seconds (anyone appearing after that has just joined).</summary>
+        public static bool RoomReady => Instance != null && Instance.Current == Mode.Online && Time.unscaledTime - Instance.m_OnlineSince > 2f;
+        float m_OnlineSince, m_NextOwnerCheck;
 
         public enum Mode { Offline, Connecting, Online }
         public Mode Current { get; private set; } = Mode.Offline;
@@ -105,12 +115,54 @@ namespace PlayYourComment
         public void SetName(string raw)
         {
             string name = NameRules.Check(raw);
+            if (NameRules.Reserved(name) && !IAmOwner) { WebPage.NameChecked("#taken"); return; } // (the page says it's taken)
             if (name.Length > 0 || NameRules.Clean(raw).Length == 0) MyName = name;
             WebPage.NameChecked(name);
         }
 
         /// <summary>From the page: would this name be allowed? (The answer comes straight back.)</summary>
-        public void CheckName(string raw) => WebPage.NameChecked(NameRules.Check(raw));
+        public void CheckName(string raw)
+        {
+            string name = NameRules.Check(raw);
+            WebPage.NameChecked(NameRules.Reserved(name) && !IAmOwner ? "#taken" : name);
+        }
+
+        /// <summary>From the page, once it has signed in with the owner's private link ("1").</summary>
+        public void SetOwner(string yes) => IAmOwner = yes == "1";
+
+        /// <summary>
+        /// From the page: who the owner is in this room ("actor|session", or "" if they aren't).
+        /// The owner's page writes it to the database, which only the owner's account may do.
+        /// </summary>
+        public void OwnerInfo(string info)
+        {
+            int actor = -1;
+            var parts = (info ?? "").Split('|');
+            if (parts.Length == 2 && parts[1] == m_Session && int.TryParse(parts[0], out int a) && a > 0) actor = a;
+            if (actor == OwnerActor) return;
+            OwnerActor = actor;
+            OwnerVersion++;
+        }
+
+        /// <summary>A player whose name is the owner's but who hasn't been proved: look the owner up (now and then).</summary>
+        public void NeedOwnerCheck()
+        {
+            if (Time.unscaledTime < m_NextOwnerCheck) return;
+            m_NextOwnerCheck = Time.unscaledTime + 5f;
+            WebPage.CheckOwner();
+        }
+
+        // ---- Chat (drawn by the page) ----
+
+        /// <summary>From the page: send a chat message to everyone online.</summary>
+        public void SendChat(string text)
+        {
+            if (Current != Mode.Online || Local == null || !Chat.Enabled) return;
+            Local.Say(Chat.Clean(text));
+        }
+
+        /// <summary>From the page's Settings: the Chat switch ("1" on, "0" off).</summary>
+        public void SetChat(string on) => Chat.Enabled = on != "0";
 
         // ---- Name tags (drawn by the page over the game, so they stay sharp) ----
 
@@ -131,10 +183,11 @@ namespace PlayYourComment
                     Vector3 v = cam.WorldToViewportPoint(p.TagPosition);
                     if (v.z < 0.3f || v.z > 60f || v.x < -0.2f || v.x > 1.2f || v.y < -0.2f || v.y > 1.2f) continue;
                     int id = (int)p.Object.Id.Raw;
-                    if (!m_TagNames.TryGetValue(id, out var sent) || sent != p.DisplayName)
+                    string tag = p.Crown ? "\u0001" + p.DisplayName : p.DisplayName; // (the page draws a crown for \u0001)
+                    if (!m_TagNames.TryGetValue(id, out var sent) || sent != tag)
                     {
-                        m_TagNames[id] = p.DisplayName;
-                        WebPage.TagName(id, p.DisplayName);
+                        m_TagNames[id] = tag;
+                        WebPage.TagName(id, tag);
                     }
                     m_TagData[n * 4] = id;
                     m_TagData[n * 4 + 1] = v.x;
@@ -206,6 +259,8 @@ namespace PlayYourComment
                 return;
             }
             Current = Mode.Online;
+            m_OnlineSince = Time.unscaledTime;
+            WebPage.MyActor(runner.LocalPlayer.PlayerId, m_Session);
             // Online and offline are two separate worlds: you always arrive in the middle.
             var me = FindAnyObjectByType<Player>();
             if (me != null) me.ReturnToStart();
@@ -231,6 +286,9 @@ namespace PlayYourComment
         {
             bool wasOnline = Current == Mode.Online;
             Current = Mode.Offline;
+            if (wasOnline) { Chat.Clear(); WebPage.MyActor(-1, ""); }
+            OwnerActor = -1;
+            OwnerVersion++;
             m_Runner = null;
             Players.Clear();
             Local = null;

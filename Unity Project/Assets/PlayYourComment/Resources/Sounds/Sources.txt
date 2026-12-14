@@ -1,0 +1,3 @@
+Player Joined.wav: "[UI Sound] Approval - High Pitched Bell Synth" by GabFitzgerald, https://freesound.org/s/625174/ (CC0 1.0), first 0.77 s, normalised.
+Chat Message.wav: "Message Receive" by Froey_, https://freesound.org/s/760369/ (CC0 1.0), normalised.
+(Both copied from the Glass Room project's chat.)

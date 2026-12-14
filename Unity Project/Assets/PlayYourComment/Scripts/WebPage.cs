@@ -20,6 +20,10 @@ namespace PlayYourComment
         [DllImport("__Internal")] static extern void WebPage_NameChecked(string name);
         [DllImport("__Internal")] static extern void WebPage_TagName(int id, string name);
         [DllImport("__Internal")] static extern void WebPage_Tags(float[] data, int count);
+        [DllImport("__Internal")] static extern void WebPage_ChatLine(int kind, string name, string oldName, string text, float age, int crowns);
+        [DllImport("__Internal")] static extern void WebPage_ChatClear();
+        [DllImport("__Internal")] static extern void WebPage_MyActor(int actor, string session);
+        [DllImport("__Internal")] static extern void WebPage_CheckOwner();
         public const bool InBrowser = true;
 #else
         static void WebPage_Ready() { }
@@ -34,6 +38,10 @@ namespace PlayYourComment
         static void WebPage_NameChecked(string name) => UnityEngine.Debug.Log("Name checked: " + (name.Length > 0 ? name : "(not allowed)"));
         static void WebPage_TagName(int id, string name) { }
         static void WebPage_Tags(float[] data, int count) { }
+        static void WebPage_ChatLine(int kind, string name, string oldName, string text, float age, int crowns) => UnityEngine.Debug.Log($"Chat ({kind}): {name}: {text}");
+        static void WebPage_ChatClear() { }
+        static void WebPage_MyActor(int actor, string session) { }
+        static void WebPage_CheckOwner() { }
         public const bool InBrowser = false;
 #endif
 
@@ -79,5 +87,16 @@ namespace PlayYourComment
 
         /// <summary>Where each name tag goes this frame: id, x, y (0–1 across the screen, from bottom left) and distance, for "count" tags.</summary>
         public static void Tags(float[] data, int count) => WebPage_Tags(data, count);
+    
+        /// <summary>A chat line for the page to show: kind (Chat.Kind), names, text, how many seconds ago, and which names get a crown (1: name, 2: old name).</summary>
+        public static void ChatLine(int kind, string name, string oldName, string text, float age, int crowns) => WebPage_ChatLine(kind, name, oldName, text, age, crowns);
+
+        public static void ChatClear() => WebPage_ChatClear();
+
+        /// <summary>Who you are in the online room (-1 when offline), so the owner's page can prove it's them.</summary>
+        public static void MyActor(int actor, string session) => WebPage_MyActor(actor, session);
+
+        /// <summary>Asks the page to look up who the owner is right now (answered with Online.OwnerInfo).</summary>
+        public static void CheckOwner() => WebPage_CheckOwner();
     }
 }

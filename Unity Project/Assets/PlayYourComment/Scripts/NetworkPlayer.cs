@@ -1,3 +1,4 @@
+using System.Collections;
 using Fusion;
 using UnityEngine;
 
@@ -31,6 +32,9 @@ namespace PlayYourComment
         public bool Shown => m_Body != null;
         /// <summary>The checked name to show above them.</summary>
         public string DisplayName { get; private set; } = "";
+        /// <summary>True for the owner, proved (Online.OwnerInfo): a crown next to their name.</summary>
+        public bool Crown { get; private set; }
+        public int PlayerId => Object != null ? Object.StateAuthority.PlayerId : 0;
         /// <summary>Where their name tag goes (just above the head).</summary>
         public Vector3 TagPosition => transform.position + Vector3.up * 2.05f;
 
@@ -39,6 +43,14 @@ namespace PlayYourComment
         bool m_Placed;
         string m_SharedName;
         ChangeDetector m_Changes;
+        int m_OwnerVersion = -1;
+        bool m_Unproved;          // has the owner's name, not (yet) proved to be them
+        string m_ShownName;       // the name everyone last saw (null until it has settled)
+        bool m_ShownCrown;
+        float m_SpawnedAt;
+        // Chat from this player: at most a few messages every few seconds.
+        float m_ChatWindow;
+        int m_ChatCount;
 
         public override void Spawned()
         {
@@ -65,7 +77,116 @@ namespace PlayYourComment
             transform.SetPositionAndRotation(SafePosition(transform.position), Quaternion.Euler(0f, SafeYaw(), 0f));
             m_Placed = true;
             m_Changes = GetChangeDetector(ChangeDetector.Source.SimulationState);
-            DisplayName = NameRules.ForDisplay(Name.ToString());
+            m_SpawnedAt = Time.unscaledTime;
+            RefreshName();
+            // Someone arriving while you're here: a notice in the chat once their name is in, and
+            // if you've been here longest, what's been said so far.
+            if (Online.RoomReady)
+            {
+                StartCoroutine(AnnounceJoin());
+                var me = Online.Local;
+                if (me != null && me.IsOldest()) me.StartCoroutine(me.SendChatTo(Object.StateAuthority));
+            }
+        }
+
+        // The name to show: theirs if it passes NameRules; the owner's name only once proved.
+        void RefreshName()
+        {
+            m_OwnerVersion = Online.OwnerVersion;
+            string name = NameRules.ForDisplay(Name.ToString());
+            bool owner = Online.OwnerActor > 0 && PlayerId == Online.OwnerActor;
+            m_Unproved = NameRules.Reserved(name) && !owner;
+            if (m_Unproved) name = "";
+            Crown = owner;
+            DisplayName = name;
+        }
+
+        IEnumerator AnnounceJoin()
+        {
+            // (Names arrive a moment after the player; the owner's proof a moment after that.)
+            float until = Time.unscaledTime + 1.5f;
+            while (Time.unscaledTime < until && Name.Length == 0) yield return null;
+            until = Time.unscaledTime + 4f;
+            while (Time.unscaledTime < until && m_Unproved) { Online.Instance?.NeedOwnerCheck(); yield return null; }
+            if (Object == null || !Object.IsValid) yield break;
+            Chat.Joined(DisplayName, Crown);
+            m_ShownName = DisplayName;
+            m_ShownCrown = Crown;
+        }
+
+        // A changed name after joining goes in the chat (not the owner's being proved, though).
+        void CheckRename(bool nameChanged)
+        {
+            if (m_ShownName == null)
+            {
+                if (Time.unscaledTime - m_SpawnedAt > 6f) { m_ShownName = DisplayName; m_ShownCrown = Crown; }
+                return;
+            }
+            if (DisplayName == m_ShownName) { m_ShownCrown = Crown; return; }
+            if (nameChanged) Chat.Renamed(m_ShownName, m_ShownCrown, DisplayName, Crown);
+            m_ShownName = DisplayName;
+            m_ShownCrown = Crown;
+        }
+
+        // ---- Chat ----
+
+        /// <summary>Your message, to everyone (you included, so it shows in your own chat too).</summary>
+        public void Say(string text)
+        {
+            if (text.Length > 0 && Object != null && Object.IsValid && HasStateAuthority) RPC_Chat(text);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        void RPC_Chat(string message)
+        {
+            if (HasStateAuthority) { Chat.Message(Online.MyName, Online.IAmOwner, message); return; }
+            if (!Shown || !AllowChat()) return;
+            Chat.Message(DisplayName, Crown, message);
+        }
+
+        bool AllowChat()
+        {
+            if (Time.unscaledTime > m_ChatWindow) { m_ChatWindow = Time.unscaledTime + 5f; m_ChatCount = 0; }
+            return ++m_ChatCount <= 5;
+        }
+
+        // Someone new: what's been said so far (only the one who's been here longest sends it).
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        void RPC_ChatFor([RpcTarget] PlayerRef player, byte kind, string name, NetworkBool crown, string oldName, NetworkBool oldCrown, string text, float age)
+        {
+            if (HasStateAuthority || !Shown) return;
+            Chat.Old((Chat.Kind)kind, OldName(name, crown, out bool c1), c1, OldName(oldName, oldCrown, out bool c2), c2, text, age);
+        }
+
+        // A name in the chat history someone sent: checked like any name, the owner's only while they're here.
+        static string OldName(string raw, bool crown, out bool shownCrown)
+        {
+            string name = NameRules.ForDisplay(raw);
+            bool ownerHere = Online.OwnerActor > 0 || Online.IAmOwner; // (or it's your own name)
+            shownCrown = crown && ownerHere && NameRules.Reserved(name);
+            if (NameRules.Reserved(name) && !ownerHere) name = "";
+            return name;
+        }
+
+        bool IsOldest()
+        {
+            int mine = PlayerId;
+            foreach (var p in Online.Players)
+                if (p != null && p != this && (p.Shown || p.IsLocal) && p.Object != null && p.PlayerId < mine) return false;
+            return true;
+        }
+
+        IEnumerator SendChatTo(PlayerRef player)
+        {
+            yield return new WaitForSeconds(2f); // (give them a moment to finish joining)
+            var lines = new System.Collections.Generic.List<Chat.Line>(Chat.History);
+            int sent = 0;
+            foreach (var l in lines)
+            {
+                if (Object == null || !Object.IsValid) yield break;
+                RPC_ChatFor(player, (byte)l.kind, l.name ?? "", l.crown, l.oldName ?? "", l.oldCrown, l.text ?? "", Chat.Age(l));
+                if (++sent % 10 == 0) yield return null;
+            }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -98,9 +219,10 @@ namespace PlayYourComment
         {
             if (HasStateAuthority || m_Body == null) return;
 
+            bool nameChanged = false;
             foreach (var change in m_Changes.DetectChanges(this))
             {
-                if (change == nameof(Name)) DisplayName = NameRules.ForDisplay(Name.ToString());
+                if (change == nameof(Name)) { RefreshName(); nameChanged = true; }
                 if (change == nameof(Character) && CharacterBody.Valid(Character) != m_Body.Character)
                 {
                     Destroy(m_Body.gameObject);
@@ -108,6 +230,10 @@ namespace PlayYourComment
                     if (m_Body == null) return;
                 }
             }
+
+            if (m_OwnerVersion != Online.OwnerVersion) RefreshName();
+            if (m_Unproved) Online.Instance?.NeedOwnerCheck();
+            CheckRename(nameChanged);
 
             // Glide towards where they are (updates arrive many times a second); jump if far behind.
             Vector3 target = SafePosition(transform.position);

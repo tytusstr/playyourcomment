@@ -56,5 +56,23 @@ mergeInto(LibraryManager.library, {
   // Where the name tags go this frame: [id, x, y, distance] for each.
   WebPage_Tags: function (data, count) {
     if (typeof window.showTags === "function") window.showTags(HEAPF32.subarray(data >> 2, (data >> 2) + count * 4), count);
+  },
+
+  // A chat line (shown with textContent, so it's only ever plain text).
+  WebPage_ChatLine: function (kind, name, oldName, text, age, crowns) {
+    if (typeof window.chatLine === "function") window.chatLine(kind, UTF8ToString(name), UTF8ToString(oldName), UTF8ToString(text), age, crowns);
+  },
+
+  WebPage_ChatClear: function () {
+    if (typeof window.chatClear === "function") window.chatClear();
+  },
+
+  // Your place in the online room (-1: offline): the owner's page uses it to prove who they are.
+  WebPage_MyActor: function (actor, session) {
+    if (typeof window.myActor === "function") window.myActor(actor, UTF8ToString(session));
+  },
+
+  WebPage_CheckOwner: function () {
+    if (typeof window.checkOwner === "function") window.checkOwner();
   }
 });

@@ -33,10 +33,12 @@ namespace PlayYourComment
         /// <summary>Which of the characters you are (CharacterBody.Characters): picked at random each visit, shared online.</summary>
         public int Character { get; private set; }
         float m_Sensitivity = 1f;
-        bool m_JumpAsked;
+        // A jump pressed a moment before landing still happens on landing (so presses aren't lost).
+        const float JumpBuffer = 0.2f;
+        float m_JumpUntil = -1f;
 
         /// <summary>Jump (the phone's jump button calls this; on computer it's Space).</summary>
-        public void Jump() => m_JumpAsked = true;
+        public void Jump() => m_JumpUntil = Time.time + JumpBuffer;
 
         /// <summary>
         /// Puts you back at the start: the middle of the world, facing ahead. Used whenever you
@@ -45,7 +47,7 @@ namespace PlayYourComment
         public void ReturnToStart()
         {
             m_Controller.enabled = false;
-            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            transform.SetPositionAndRotation(BrickPlatform.Start, Quaternion.identity);
             m_Controller.enabled = true;
             m_Yaw = 0f;
             m_Pitch = 0f;
@@ -61,7 +63,7 @@ namespace PlayYourComment
         public static Player Create()
         {
             var go = new GameObject("Player");
-            go.transform.position = Vector3.zero; // the middle of the world
+            go.transform.position = BrickPlatform.Start; // the middle of the world, on the brick platform
             var controller = go.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = 0.3f;
@@ -138,11 +140,13 @@ namespace PlayYourComment
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) input.x += 1f;
                 if (k.aKey.isPressed || k.leftArrowKey.isPressed) input.x -= 1f;
                 run = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed;
-                if (k.spaceKey.wasPressedThisFrame) m_JumpAsked = true;
+                if (k.spaceKey.wasPressedThisFrame) Jump();
                 input = Vector2.ClampMagnitude(input, 1f);
             }
 
-            if (touch != null && touch.TakeJump()) m_JumpAsked = true;
+            if (touch != null && touch.TakeJump()) Jump();
+            // Holding Space (or the phone's jump button) keeps jumping, each time you land.
+            bool jumpHeld = (k != null && k.spaceKey.isPressed) || (touch != null && touch.JumpHeld);
             float speed = run ? RunSpeed : WalkSpeed;
             if (touch != null && touch.Joystick != null && touch.Joystick.Value.sqrMagnitude > 0.0001f)
             {
@@ -155,8 +159,7 @@ namespace PlayYourComment
 
             Vector3 move = (transform.forward * input.y + transform.right * input.x) * speed;
             bool grounded = m_Controller.isGrounded;
-            if (m_JumpAsked && grounded) { m_FallSpeed = -JumpSpeed; grounded = false; }
-            m_JumpAsked = false;
+            if ((jumpHeld || Time.time < m_JumpUntil) && grounded) { m_FallSpeed = -JumpSpeed; grounded = false; m_JumpUntil = -1f; }
             m_FallSpeed = grounded ? 1f : m_FallSpeed + Gravity * Time.deltaTime;
             move.y = -m_FallSpeed;
             m_Controller.Move(move * Time.deltaTime);

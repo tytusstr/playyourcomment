@@ -18,6 +18,9 @@ namespace PlayYourComment
 
         /// <summary>True once after the jump button is pressed.</summary>
         public bool TakeJump() { bool j = m_Jump; m_Jump = false; return j; }
+        /// <summary>True while a finger is on the jump button (keeps jumping).</summary>
+        public bool JumpHeld => m_JumpFingers > 0;
+        int m_JumpFingers;
 
         public static TouchControls Create()
         {
@@ -113,10 +116,12 @@ namespace PlayYourComment
         }
 
         /// <summary>Presses the jump button the moment a finger touches it.</summary>
-        class JumpButton : MonoBehaviour, IPointerDownHandler
+        class JumpButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
         {
             public TouchControls controls;
-            public void OnPointerDown(PointerEventData e) => controls.m_Jump = true;
+            public void OnPointerDown(PointerEventData e) { controls.m_Jump = true; controls.m_JumpFingers++; }
+            public void OnPointerUp(PointerEventData e) => controls.m_JumpFingers = Mathf.Max(0, controls.m_JumpFingers - 1);
+            void OnDisable() => controls.m_JumpFingers = 0;
         }
 
         // An upward arrowhead (^), white with soft edges, made once.

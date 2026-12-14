@@ -154,6 +154,47 @@
       color: rgba(255,255,255,0.9); background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px;
       transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
     #playOffline:hover, #playOffline:focus-visible, #lostOffline:hover, #lostOffline:focus-visible { color: #000; background: #fff; border-color: #fff; }
+    /* The owner's crown, before their name (tags and chat). */
+    .crown { display: inline-block; width: 1.05em; height: 1.05em; margin: -0.2em 0.28em 0 0; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
+    /* Text chat (online only): top left. Newest at the bottom; older ones rise and fade out at the top. */
+    #chat { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 3;
+      width: min(440px, calc(100vw - 90px)); display: none; flex-direction: column; pointer-events: none;
+      font: 400 16px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+    #chat.shown { display: flex; }
+    #chatWrap { position: relative; }
+    #chatList { max-height: 240px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 5px; scrollbar-width: none; overscroll-behavior: contain; }
+    #chatList::-webkit-scrollbar { display: none; }
+    #chatList.scrolls { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 62px); mask-image: linear-gradient(to bottom, transparent 0, #000 62px); }
+    #chat.open #chatList, #chat.touch #chatList { pointer-events: auto; }
+    .chatLine { flex: none; padding: 3px 8px 4px; border-radius: 6px; background: rgba(61,64,69,0.62); word-wrap: break-word; overflow-wrap: anywhere;
+      text-shadow: 0 0 2px rgba(0,0,0,0.55), 1px 1px 1px rgba(0,0,0,0.55); -webkit-user-select: none; user-select: none; }
+    .chatLine.odd { background: rgba(31,32,36,0.66); }
+    .chatLine.system { font-style: italic; color: rgba(255,255,255,0.82); }
+    .chatLine .who { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    .chatLine .ago { color: rgba(255,255,255,0.6); }
+    #chatBelow { margin-top: 9px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    #chatRow { display: none; width: 100%; gap: 8px; pointer-events: auto; }
+    #chat.open #chatRow { display: flex; }
+    #chatInput { flex: 1; min-width: 0; box-sizing: border-box; padding: 10px 12px; outline: none; -webkit-appearance: none; appearance: none;
+      -webkit-user-select: text; user-select: text; font: inherit; color: #fff; background: rgba(13,15,18,0.72); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; }
+    #chatInput::placeholder { color: rgba(255,255,255,0.45); }
+    #chatSend, #chatOpen { flex: none; padding: 0 18px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; border-radius: 8px; font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #chatSend { color: #1a1a1f; background: rgba(255,255,255,0.9); border: none; }
+    #chatOpen { display: none; height: 38px; color: #fff; background: rgba(15,18,23,0.55); border: 1px solid rgba(255,255,255,0.14); pointer-events: auto; }
+    #chat.touch:not(.open) #chatOpen { display: block; }
+    #chatLimit { display: none; font-size: 13px; color: #ff6b66; text-shadow: 0 1px 1px rgba(0,0,0,0.6); }
+    #chatLimit.shown { display: block; }
+    .chatHint { display: none; font-size: 14px; color: rgba(255,255,255,0.8); text-shadow: 0 0 2px rgba(0,0,0,0.55), 1px 1px 1px rgba(0,0,0,0.55); }
+    #chat:not(.touch):not(.open) #chatHint { display: block; }
+    #chat:not(.touch):not(.open).up #chatBottomHint { display: block; }
+    #chatDown { position: absolute; right: 4px; bottom: 4px; width: 40px; height: 40px; display: none; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+      background: rgba(15,18,23,0.7); pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+    #chat.touch.up #chatDown { display: grid; place-items: center; }
+    @media (pointer: coarse), (max-width: 600px) {
+      #chat { width: min(330px, calc(100vw - 90px)); font-size: 14px; }
+      #chatList { max-height: min(200px, 30vh); }
+      #chatInput { font-size: 16px; } /* (smaller makes iPhones zoom in) */
+    }
   </style>
 </head>
 <body>
@@ -176,11 +217,26 @@
         <button id="modeOnline" type="button" aria-pressed="false">Online</button><button id="modeOffline" type="button" aria-pressed="false">Offline</button>
       </div>
       <div id="modeNote" aria-live="polite"></div></div>
+    <div class="setting" id="chatSetting" style="display:none"><div class="row"><label id="chatLabel">Chat</label></div>
+      <div class="modes" role="group" aria-labelledby="chatLabel">
+        <button id="chatOn" type="button" aria-pressed="true">On</button><button id="chatOff" type="button" aria-pressed="false">Off</button>
+      </div></div>
     <div class="setting"><div class="row"><label for="fov">Field of view</label><output id="fovValue" for="fov"></output></div>
       <input id="fov" type="range" min="50" max="110" step="1"></div>
     <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
       <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
     <button id="settingsReset" type="button">Reset to defaults</button>
+  </div>
+  <div id="chat" data-nosnippet>
+    <div id="chatWrap"><div id="chatList" role="log" aria-live="polite" aria-label="Chat"></div>
+      <button id="chatDown" type="button" aria-label="Scroll to the newest message"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
+    <div id="chatBelow">
+      <div id="chatRow"><input id="chatInput" type="text" maxlength="225" placeholder="Say something..." aria-label="Chat message" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button id="chatSend" type="button">Send</button></div>
+      <div id="chatLimit">That's the most a message can hold (225 characters).</div>
+      <button id="chatOpen" type="button">Chat</button>
+      <div id="chatHint" class="chatHint">Press Enter to chat</div>
+      <div id="chatBottomHint" class="chatHint">V &nbsp;scroll to bottom</div>
+    </div>
   </div>
   <div id="onlineCount" aria-live="polite" data-nosnippet><i></i><b id="onlineText"></b><span id="onlineMode"></span></div>
   <div id="notice" role="status" aria-live="polite" data-nosnippet></div>
@@ -276,9 +332,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/3e3b8383a4f1171346ef879472a028ed.data.unityweb" : "Build/b943551dd9ad45ab52bbcf8eddaf801c.data.unityweb",
-      frameworkUrl: "Build/4c145536b700c39135b8feb0df740103.framework.js.unityweb",
-      codeUrl: "Build/f89426010951612c6cc7f8af8e10bf41.wasm.unityweb",
+      dataUrl: window.astcPictures ? "Build/97161e590018531df0ddc3de474db492.data.unityweb" : "Build/9be7c837b618d74e3dda34e6ecce5329.data.unityweb",
+      frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
+      codeUrl: "Build/104fa5be6fbee1f9beb711cb0331616c.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -299,8 +355,13 @@
       window.addEventListener(type, function (e) {
         // Typing in a name box (here or in Settings) goes only to the box, never to the game,
         // so the game can't swallow the letters (this runs before any of the game's listeners).
-        if (type.indexOf("key") === 0 && e.target && e.target.matches && e.target.matches("input.name")) {
+        if (type.indexOf("key") === 0 && e.target && e.target.matches && e.target.matches("input.name, #chatInput")) {
           e.stopImmediatePropagation();
+          if (e.target.id === "chatInput") {
+            if (type === "keydown" && e.key === "Enter") { e.preventDefault(); if (!e.isComposing) window.sendChat(); }
+            else if (type === "keydown" && e.key === "Escape") { e.preventDefault(); window.closeChat(); }
+            return;
+          }
           if (type === "keydown" && e.key === "Enter") {
             e.preventDefault();
             if (e.target.id === "nameInput") { if (ready && !entered) enterGame(); }
@@ -432,6 +493,9 @@
         : online.mode === "online" ? "Playing with everyone online."
         : full ? "Online is full (" + online.max + " players). Try again soon."
         : "Playing on your own.";
+      document.getElementById("chatSetting").style.display = online.mode === "online" ? "" : "none";
+      if (window.showChat) window.showChat();
+      if (window.ownerPoll) window.ownerPoll();
     }
     window.onlineState = function (mode, count, max) {
       var was = online.mode;
@@ -488,6 +552,7 @@
       settingsButton.classList.add("shown");
       onlineCount.classList.add("shown");
       window.gameCovered = false;
+      window.showChat();
       loading.style.opacity = "0";
       loading.style.pointerEvents = "none";
       setTimeout(function () { if (loading.parentNode) loading.remove(); }, 450);
@@ -725,6 +790,7 @@
       var name = useName(raw);
       if (name === null) return;
       if (!raw) name = "";
+      else if (name === "#taken") { nameNote.textContent = "That name is taken."; nameNote.className = "bad"; return; }
       else if (!name) { nameNote.textContent = "That name isn't allowed. Try another."; nameNote.className = "bad"; return; }
       keepName(name);
       nameNote.textContent = name ? "Saved. Others see: " + name : "No name: others won't see a name tag over you."; nameNote.className = "";
@@ -735,9 +801,17 @@
 
     // ---- Name tags over other players (the game says where; names are only ever plain text) ----
     var tagsLayer = document.getElementById("tags"), tagEls = {}, tagNames = {};
+    // A small gold crown (before the owner's name).
+    var CROWN_SVG = '<svg class="crown" viewBox="0 0 24 24" aria-label="crown"><path fill="#f3c33c" stroke="#8a6512" stroke-width="1.1" stroke-linejoin="round" d="M3.2 8.2l4.6 4.1L12 4.6l4.2 7.7 4.6-4.1-1.7 10H4.9z"/><path fill="#d9a521" stroke="#8a6512" stroke-width="1.1" d="M4.9 18.2h14.2v2.3H4.9z"/></svg>';
+    // Fills an element with a name (plain text), with the crown if it starts with \u0001.
+    function setName(el, name) {
+      var crown = name.charAt(0) === "\u0001";
+      el.textContent = crown ? name.slice(1) : name;
+      if (crown) el.insertAdjacentHTML("afterbegin", CROWN_SVG);
+    }
     window.tagName = function (id, name) {
       tagNames[id] = name;
-      if (tagEls[id]) tagEls[id].textContent = name;
+      if (tagEls[id]) setName(tagEls[id], name);
     };
     window.showTags = function (data, count) {
       var w = canvas.clientWidth, h = canvas.clientHeight, seen = {};
@@ -747,7 +821,7 @@
         if (!el) {
           el = tagEls[id] = document.createElement("div");
           el.className = "tag";
-          el.textContent = tagNames[id] || "";
+          setName(el, tagNames[id] || "");
           tagsLayer.appendChild(el);
         }
         var scale = Math.max(0.55, Math.min(1.15, 6 / Math.max(dist, 1)));
@@ -758,6 +832,195 @@
         seen[id] = true;
       }
       for (var key in tagEls) if (!seen[key]) { tagEls[key].remove(); delete tagEls[key]; }
+    };
+
+    // ---- Text chat (online only; the same as the Glass Room's). The game sends the lines
+    // (Chat.cs); this shows them, always as plain text. ----
+    var chatEl = document.getElementById("chat"), chatList = document.getElementById("chatList");
+    var chatInput = document.getElementById("chatInput"), chatLimit = document.getElementById("chatLimit");
+    var chatOnBtn = document.getElementById("chatOn"), chatOffBtn = document.getElementById("chatOff");
+    var chatLines = [], chatOpen = false, chatOn = true, chatCount = 0, chatSticky = true;
+    var touchChat = window.isMobileDevice();
+    chatEl.classList.toggle("touch", touchChat);
+    try { chatOn = localStorage.getItem("pyc.chat") !== "0"; } catch (e) {}
+    function chatAvailable() { return chatOn && online.mode === "online" && entered && !holding; }
+    window.showChat = function () {
+      var shown = chatAvailable();
+      chatEl.classList.toggle("shown", shown);
+      if (!shown && chatOpen) window.closeChat();
+      chatOnBtn.setAttribute("aria-pressed", chatOn ? "true" : "false");
+      chatOffBtn.setAttribute("aria-pressed", chatOn ? "false" : "true");
+    };
+    function setChatOn(on) {
+      chatOn = on;
+      try { localStorage.setItem("pyc.chat", on ? "1" : "0"); } catch (e) {}
+      if (window.unityGame) try { window.unityGame.SendMessage("Online", "SetChat", on ? "1" : "0"); } catch (e) {}
+      window.showChat();
+    }
+    chatOnBtn.addEventListener("click", function () { setChatOn(true); });
+    chatOffBtn.addEventListener("click", function () { setChatOn(false); });
+    function ago(line) {
+      var minutes = Math.floor((Date.now() - line.t) / 60000);
+      return minutes >= 60 ? "  [" + Math.floor(minutes / 60) + "h ago]" : minutes >= 1 ? "  [" + minutes + "m ago]" : "";
+    }
+    function who(name, crown) {
+      var span = document.createElement("span");
+      span.className = "who";
+      setName(span, (crown ? "\u0001" : "") + (name || "Someone"));
+      return span;
+    }
+    function drawLine(line) {
+      var el = line.el;
+      el.textContent = "";
+      if (line.kind === 0) { el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode(":  " + line.text)); }
+      else if (line.kind === 1) { el.appendChild(document.createTextNode("[")); el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode(" joined]")); }
+      else { el.appendChild(document.createTextNode("[")); el.appendChild(who(line.oldName, line.crown & 2)); el.appendChild(document.createTextNode(" changed their name to ")); el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode("]")); }
+      var a = ago(line);
+      line.shownAgo = a;
+      if (a) { var s = document.createElement("span"); s.className = "ago"; s.textContent = a; el.appendChild(s); }
+    }
+    function atBottom() { return chatList.scrollHeight - chatList.clientHeight - chatList.scrollTop < 4; }
+    function chatScrolled() {
+      chatSticky = atBottom();
+      chatList.classList.toggle("scrolls", chatList.scrollHeight > chatList.clientHeight + 1);
+      chatEl.classList.toggle("up", !chatSticky);
+    }
+    chatList.addEventListener("scroll", chatScrolled, { passive: true });
+    window.chatLine = function (kind, name, oldName, text, age, crowns) {
+      var line = { kind: kind, name: name, oldName: oldName, text: text, crown: crowns, t: Date.now() - Math.max(0, age) * 1000, el: document.createElement("div") };
+      line.el.className = "chatLine" + (chatCount++ % 2 ? " odd" : "") + (kind !== 0 ? " system" : "");
+      drawLine(line);
+      chatLines.push(line);
+      chatList.appendChild(line.el);
+      while (chatLines.length > 100) chatLines.shift().el.remove();
+      if (chatSticky) chatList.scrollTop = chatList.scrollHeight;
+      chatScrolled();
+    };
+    window.chatClear = function () { chatLines = []; chatCount = 0; chatList.textContent = ""; chatSticky = true; chatScrolled(); };
+    setInterval(function () { chatLines.forEach(function (l) { if (ago(l) !== l.shownAgo) drawLine(l); }); }, 10000);
+    function glideToBottom() { chatList.scrollTo({ top: chatList.scrollHeight, behavior: "smooth" }); chatSticky = true; }
+    function openChat() {
+      if (!chatAvailable() || chatOpen) return;
+      chatOpen = true;
+      chatEl.classList.add("open");
+      chatInput.value = "";
+      chatLimit.classList.remove("shown");
+      chatInput.focus({ preventScroll: true });
+    }
+    window.closeChat = function () {
+      if (!chatOpen) return;
+      chatOpen = false;
+      chatEl.classList.remove("open");
+      chatLimit.classList.remove("shown");
+      if (document.activeElement === chatInput) chatInput.blur();
+      canvas.focus({ preventScroll: true });
+    };
+    window.sendChat = function () {
+      var text = chatInput.value.trim().slice(0, 225);
+      if (text && window.unityGame) {
+        try { window.unityGame.SendMessage("Online", "SendChat", text); } catch (e) {}
+        if (!atBottom()) glideToBottom();
+      }
+      window.closeChat();
+    };
+    chatInput.addEventListener("input", function () { chatLimit.classList.toggle("shown", chatInput.value.length >= 225); });
+    // Computer: clicking away closes it. (Phones keep it open until Send.)
+    chatInput.addEventListener("blur", function () { if (!touchChat) setTimeout(function () { if (document.activeElement !== chatInput) window.closeChat(); }, 0); });
+    document.getElementById("chatSend").addEventListener("click", window.sendChat);
+    document.getElementById("chatOpen").addEventListener("click", openChat);
+    document.getElementById("chatDown").addEventListener("click", glideToBottom);
+    // Computer: Enter opens the box; V scrolls back down to the newest.
+    window.addEventListener("keydown", function (e) {
+      if (!chatAvailable() || chatOpen || touchChat || settingsOpen || lostShown || waitingShown || e.repeat) return;
+      if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
+      if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); openChat(); }
+      else if ((e.key === "v" || e.key === "V") && !atBottom()) glideToBottom();
+    }, true);
+    // While typing on a computer the mouse wheel scrolls back through the chat.
+    window.addEventListener("wheel", function (e) {
+      if (!chatOpen || touchChat) return;
+      chatList.scrollTop += e.deltaY;
+      e.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+    // Phones: drag the messages to scroll; touches on the chat never reach the game.
+    var chatDrag = null;
+    chatList.addEventListener("touchstart", function (e) { chatDrag = { y: e.touches[0].clientY, top: chatList.scrollTop }; }, { passive: true });
+    chatList.addEventListener("touchmove", function (e) { if (chatDrag) { e.preventDefault(); chatList.scrollTop = chatDrag.top + chatDrag.y - e.touches[0].clientY; } }, { passive: false });
+    chatList.addEventListener("touchend", function () { chatDrag = null; }, { passive: true });
+    ["mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      chatEl.addEventListener(type, function (e) { if (e.target !== chatEl) e.stopPropagation(); }, { passive: true });
+    });
+
+    // ---- The owner (the name Tytus and the crown) ----
+    // Only the owner's private link (playyourcomment.com/#owner=...) holds the key to their
+    // account; opening it once on a device remembers it there. While online, their page writes
+    // which player they are to the database, which only that account may write; everyone's game
+    // shows the owner's name (and the crown) only on that player.
+    var OWNER_UID = "f93TNwAlKWaKGNA92OGsAIGYXp32";
+    (function () {
+      var m = /[#&]owner=([^&]+)/.exec(location.hash);
+      if (!m) return;
+      try { localStorage.setItem("pyc.owner", decodeURIComponent(m[1])); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    })();
+    var ownerAuth = { token: null, expires: 0 }, ownerSigningIn = false, me = { actor: -1, session: "" }, ownerTimer = null;
+    function ownerToken() {
+      var saved = null;
+      try { saved = localStorage.getItem("pyc.owner"); } catch (e) {}
+      if (!saved) return Promise.reject("none");
+      if (ownerAuth.token && Date.now() < ownerAuth.expires) return Promise.resolve(ownerAuth.token);
+      return postJSON("https://securetoken.googleapis.com/v1/token?key=" + FIREBASE_KEY, "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved), true)
+        .then(function (d) {
+          if (d.user_id !== OWNER_UID) { try { localStorage.removeItem("pyc.owner"); } catch (e) {} return Promise.reject("not the owner"); }
+          try { localStorage.setItem("pyc.owner", d.refresh_token); } catch (e) {}
+          ownerAuth.token = d.id_token;
+          ownerAuth.expires = Date.now() + (parseInt(d.expires_in, 10) - 300) * 1000;
+          return d.id_token;
+        });
+    }
+    function tellGameOwner() {
+      if (!window.unityGame) { setTimeout(tellGameOwner, 250); return; }
+      ownerToken().then(function () {
+        try { window.unityGame.SendMessage("Online", "SetOwner", "1"); } catch (e) {}
+      }).catch(function () {}).then(function () { ownerSigningIn = false; });
+    }
+    try { ownerSigningIn = !!localStorage.getItem("pyc.owner"); } catch (e) {}
+    if (ownerSigningIn) { tellGameOwner(); setTimeout(function () { ownerSigningIn = false; }, 8000); } // (never hold Enter up for long)
+    function writeOwner() {
+      if (me.actor <= 0) return;
+      ownerToken().then(function (token) {
+        return fetch(DB_URL + "owner.json?auth=" + encodeURIComponent(token), { method: "PUT",
+          body: JSON.stringify({ actor: me.actor, session: me.session, t: { ".sv": "timestamp" } }) });
+      }).catch(function () {});
+    }
+    function clearOwner(keepalive) {
+      if (!ownerAuth.token) return;
+      fetch(DB_URL + "owner.json?auth=" + encodeURIComponent(ownerAuth.token), { method: "DELETE", keepalive: !!keepalive }).catch(function () {});
+    }
+    // The game: who you are in the online room (-1: you've left it).
+    window.myActor = function (actor, session) {
+      var was = me.actor;
+      me = { actor: actor, session: session };
+      clearInterval(ownerTimer);
+      if (actor > 0) { writeOwner(); ownerTimer = setInterval(writeOwner, 20000); window.checkOwner(); }
+      else if (was > 0) clearOwner(false);
+    };
+    window.addEventListener("pagehide", function () { if (me.actor > 0) clearOwner(true); });
+    // Everyone: who's the owner in this room right now? (Looked up now and then while online.)
+    var ownerAsked = 0;
+    window.checkOwner = function () {
+      if (me.actor <= 0 || Date.now() - ownerAsked < 3000) return;
+      ownerAsked = Date.now();
+      var session = me.session;
+      fetch(DB_URL + "owner.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (o) {
+        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 600000;
+        if (window.unityGame && me.session === session) try { window.unityGame.SendMessage("Online", "OwnerInfo", here ? o.actor + "|" + o.session : ""); } catch (e) {}
+      }).catch(function () {});
+    };
+    var ownerPollTimer = null;
+    window.ownerPoll = function () {
+      if (online.mode === "online" && !ownerPollTimer) ownerPollTimer = setInterval(window.checkOwner, 20000);
+      else if (online.mode !== "online" && ownerPollTimer) { clearInterval(ownerPollTimer); ownerPollTimer = null; }
     };
 
     // Who joined (a private list): adds one to your name's count and sets the time to now.
@@ -773,8 +1036,10 @@
     function enterGame() {
       if (!ready || entered) return;
       var raw = nameInput.value.trim();
+      if (ownerSigningIn) { setTimeout(enterGame, 200); return; } // (the owner's page is still proving it's theirs)
       var name = useName(raw); // (no name is fine: then there's no name tag over you)
       if (name === null) { setTimeout(enterGame, 200); return; } // (the game is still starting up)
+      if (name === "#taken") { nameError.textContent = "That name is taken."; nameInput.focus(); return; }
       if (raw && name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
       keepName(name);
       logJoin(name);
@@ -793,13 +1058,17 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/9f25014f24499da351c9406d3c608d8d.loader.js";
+    script.src = "Build/b3ce503f63bb94ff28081074b80377c4.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";
         // Backup in case the game's own "ready" never arrives.
         if (progress >= 1 && !backupTimer) backupTimer = setTimeout(window.hideLoading, 8000);
-      }).then(function (game) { window.unityGame = game; window.hideLoading(); }).catch(function (message) { console.error(message); });
+      }).then(function (game) {
+        window.unityGame = game;
+        try { game.SendMessage("Online", "SetChat", chatOn ? "1" : "0"); } catch (e) {}
+        window.hideLoading();
+      }).catch(function (message) { console.error(message); });
     };
     document.body.appendChild(script);
   </script>

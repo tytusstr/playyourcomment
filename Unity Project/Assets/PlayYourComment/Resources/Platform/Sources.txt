@@ -1,0 +1,2 @@
+castle_brick_02_red_*.jpg: "Castle Brick 02 Red" by Rob Tuytel, polyhaven.com/a/castle_brick_02_red (CC0 1.0), 1k. Real size 1.5 m.
+brick_floor_003_*.jpg: "Brick Floor 003" by Rob Tuytel and Dimitrios Savva, polyhaven.com/a/brick_floor_003 (CC0 1.0), 1k. Real size 2 m.

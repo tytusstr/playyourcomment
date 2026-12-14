@@ -43,6 +43,28 @@ namespace PlayYourComment
         /// <summary>What to show for someone else's name: theirs if it passes, otherwise nothing (no tag).</summary>
         public static string ForDisplay(string raw) => Check(raw);
 
+        /// <summary>
+        /// The owner's name, kept for the owner alone: any name with it inside, however it's
+        /// spelt (TYTUS, T y t u s, Tytuss, 7ytu5, RealTytus...). Everyone else's game hides it
+        /// unless the owner has proved who they are (see Online.OwnerInfo).
+        /// </summary>
+        public const string OwnerName = "tytus";
+
+        public static bool Reserved(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            var sb = new StringBuilder(name.Length);
+            char last = '\0';
+            foreach (char raw in name)
+            {
+                char c = Unleet(raw);
+                if (c < 'a' || c > 'z' || c == last) continue; // letters only, doubled ones once
+                sb.Append(c);
+                last = c;
+            }
+            return sb.ToString().Contains(OwnerName);
+        }
+
         static bool Allowed(char c) =>
             (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
             c == '_' || c == '-' || c == '.' || c == '\'' || c == '!' || c == '?';

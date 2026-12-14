@@ -16,6 +16,7 @@ namespace PlayYourComment
             QualitySettings.SetQualityLevel(phone ? 0 : 1, true);
 
             var floor = EndlessFloor.Create(Resources.Load<Material>("FloorMaterial"));
+            BrickPlatform.Create(); // where everyone starts
             var player = Player.Create();
             floor.follow = player.transform;
 #if UNITY_EDITOR

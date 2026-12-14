@@ -86,6 +86,43 @@ namespace PlayYourComment.Editor
             MakeMaterial("FloorMaterial", Color.white, 0.05f, null);
 
             MakeCharacterMaterials();
+            MakePlatformMaterials();
+        }
+
+        // The brick spawn platform (BrickPlatform.cs): old red brick walls, worn brick paving on
+        // top. Real photo-scanned textures from Poly Haven (CC0; see Resources/Platform/Sources.txt).
+        static void MakePlatformMaterials()
+        {
+            PlatformMaterial("PlatformWall", "castle_brick_02_red", "diff", 0.12f);
+            PlatformMaterial("PlatformTop", "brick_floor_003", "diffuse", 0.1f);
+        }
+
+        static void PlatformMaterial(string name, string texture, string diffuse, float smoothness)
+        {
+            string dir = $"{Resources}/Platform/{texture}_";
+            Texture2D Load(string kind, bool normal, bool srgb)
+            {
+                string path = $"{dir}{kind}_1k.jpg";
+                if (AssetImporter.GetAtPath(path) is TextureImporter ti)
+                {
+                    bool changed = false;
+                    var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                    if (ti.textureType != type) { ti.textureType = type; changed = true; }
+                    if (ti.sRGBTexture != srgb) { ti.sRGBTexture = srgb; changed = true; }
+                    if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
+                    if (ti.anisoLevel != 4) { ti.anisoLevel = 4; changed = true; }
+                    if (changed) ti.SaveAndReimport();
+                }
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            var mat = MakeMaterial($"Platform/{name}", Color.white, smoothness, Load(diffuse, false, true));
+            mat.SetTexture("_BumpMap", Load("nor_gl", true, false));
+            mat.SetFloat("_BumpScale", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetTexture("_OcclusionMap", Load("ao", false, false));
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.EnableKeyword("_OCCLUSIONMAP");
+            EditorUtility.SetDirty(mat);
         }
 
         // Every character (Resources/Characters/<name>) gets one material per part next to its

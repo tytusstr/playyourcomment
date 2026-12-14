@@ -32,7 +32,7 @@ namespace PlayYourComment
         public void SetFieldOfView(float degrees) => Camera.fieldOfView = Mathf.Clamp(degrees, 50f, 110f);
         public void SetSensitivity(float multiplier) => m_Sensitivity = Mathf.Clamp(multiplier, 0.1f, 5f);
 
-        public static Player Create(Material characterMaterial)
+        public static Player Create()
         {
             var go = new GameObject("Player");
             go.transform.position = Vector3.zero; // the middle of the world
@@ -58,7 +58,7 @@ namespace PlayYourComment
             cam.AddComponent<AudioListener>();
 
             // Your own body: you see its shadow (the camera sits inside its head).
-            player.m_Body = CharacterBody.Create(go.transform, characterMaterial, shadowOnly: true);
+            player.m_Body = CharacterBody.Create(go.transform, shadowOnly: true);
             player.m_Footsteps = Footsteps.Create(go);
             return player;
         }

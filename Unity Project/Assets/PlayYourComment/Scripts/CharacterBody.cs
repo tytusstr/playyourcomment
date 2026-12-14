@@ -5,56 +5,68 @@ using UnityEngine.Playables;
 namespace PlayYourComment
 {
     /// <summary>
-    /// The character model (Resources/Human.fbx, CC0 by Quaternius), sized to a person's height,
-    /// standing on the ground, blending idle / walk / run by how fast it moves.
+    /// The character (Resources/Player: Male_Adult_01 from Microsoft Rocketbox, MIT licence),
+    /// standing on the ground and blending idle / walk / jog / sprint by how fast it moves.
     /// </summary>
     public class CharacterBody : MonoBehaviour
     {
-        public const float Height = 1.75f;
-        public const float WalkClipSpeed = 1.6f; // metres per second the walk clip looks like
-        public const float RunClipSpeed = 5f;
+        public const string Model = "Player/Male_Adult_01";
+        // The recordings and the speed (m/s) each was recorded moving at, and how fast to play
+        // each so the feet keep pace with the ground at that speed.
+        static readonly string[] k_Clips = { "m_idle_neutral_01", "m_walk_neutral_01", "m_run_neutral_01", "m_run_fast_01" };
+        static readonly float[] k_Speeds = { 0f, 1.3f, 2.9f, 4.5f };
+        static readonly float[] k_TimeScales = { 1f, 1.3f / 1.01f, 1f, 0.85f };
 
         PlayableGraph m_Graph;
         AnimationMixerPlayable m_Mixer;
-        AnimationClipPlayable m_Walk, m_Run;
+        AnimationClipPlayable[] m_Playables;
         float m_Speed;
 
         /// <summary>Puts a character under parent. Its own player only sees its shadow.</summary>
-        public static CharacterBody Create(Transform parent, Material material, bool shadowOnly)
+        public static CharacterBody Create(Transform parent, bool shadowOnly)
         {
-            var prefab = Resources.Load<GameObject>("Human");
-            if (prefab == null) { Debug.LogError("Character model (Resources/Human) is missing."); return null; }
+            var prefab = Resources.Load<GameObject>(Model);
+            if (prefab == null) { Debug.LogError($"Character model (Resources/{Model}) is missing."); return null; }
             var model = Instantiate(prefab, parent, false);
             model.name = "Character";
             var body = model.AddComponent<CharacterBody>();
 
+            ApplyMaterials(model);
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
-                if (material != null) r.sharedMaterial = material;
                 r.shadowCastingMode = shadowOnly ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r is SkinnedMeshRenderer skinned) skinned.updateWhenOffscreen = true;
             }
-            body.FitToHeight();
             body.StartAnimations();
             return body;
         }
 
-        // Scales the model to Height and stands its feet on the ground.
-        void FitToHeight()
+        /// <summary>
+        /// Gives each part its own material from Resources/PlayerMaterials: head, body, and the
+        /// see-through bits (eyelashes, hair edges), picked by the model's material names.
+        /// </summary>
+        public static void ApplyMaterials(GameObject model)
         {
-            var renderers = GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return;
-            Bounds b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            if (b.size.y > 0.01f) transform.localScale *= Height / b.size.y;
-            b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            transform.position += Vector3.up * (transform.parent != null ? transform.parent.position.y - b.min.y : -b.min.y);
+            var head = Resources.Load<Material>("PlayerMaterials/Head");
+            var body = Resources.Load<Material>("PlayerMaterials/Body");
+            var opacity = Resources.Load<Material>("PlayerMaterials/Opacity");
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string name = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    mats[i] = name.Contains("head") ? head : name.Contains("opacity") ? opacity : body;
+                }
+                r.sharedMaterials = mats;
+            }
         }
 
-        static AnimationClip FindClip(AnimationClip[] clips, string name)
+        /// <summary>The first real clip in an animation file under Resources/PlayerAnimations.</summary>
+        public static AnimationClip LoadClip(string file)
         {
-            foreach (var c in clips) if (c.name == name || c.name.EndsWith("|" + name)) return c;
+            foreach (var c in Resources.LoadAll<AnimationClip>("PlayerAnimations/" + file))
+                if (!c.name.StartsWith("__preview__")) return c;
             return null;
         }
 
@@ -65,24 +77,18 @@ namespace PlayYourComment
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            var clips = Resources.LoadAll<AnimationClip>("Human");
-            var idle = FindClip(clips, "Idle");
-            var walk = FindClip(clips, "Walk");
-            var run = FindClip(clips, "Run");
-            if (idle == null || walk == null || run == null)
-            {
-                Debug.LogError("Character animations not found (Idle / Walk / Run).");
-                return;
-            }
-
             m_Graph = PlayableGraph.Create("Character");
             m_Graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            m_Mixer = AnimationMixerPlayable.Create(m_Graph, 3);
-            m_Graph.Connect(AnimationClipPlayable.Create(m_Graph, idle), 0, m_Mixer, 0);
-            m_Walk = AnimationClipPlayable.Create(m_Graph, walk);
-            m_Run = AnimationClipPlayable.Create(m_Graph, run);
-            m_Graph.Connect(m_Walk, 0, m_Mixer, 1);
-            m_Graph.Connect(m_Run, 0, m_Mixer, 2);
+            m_Mixer = AnimationMixerPlayable.Create(m_Graph, k_Clips.Length);
+            m_Playables = new AnimationClipPlayable[k_Clips.Length];
+            for (int i = 0; i < k_Clips.Length; i++)
+            {
+                var clip = LoadClip(k_Clips[i]);
+                if (clip == null) { Debug.LogError($"Character animation {k_Clips[i]} not found."); m_Graph.Destroy(); return; }
+                m_Playables[i] = AnimationClipPlayable.Create(m_Graph, clip);
+                m_Playables[i].SetSpeed(k_TimeScales[i]);
+                m_Graph.Connect(m_Playables[i], 0, m_Mixer, i);
+            }
             m_Mixer.SetInputWeight(0, 1f);
             AnimationPlayableOutput.Create(m_Graph, "Body", animator).SetSourcePlayable(m_Mixer);
             m_Graph.Play();
@@ -98,15 +104,24 @@ namespace PlayYourComment
         {
             if (!m_Graph.IsValid()) return;
             float s = m_Speed;
-            float idle, walk, run;
-            if (s <= WalkClipSpeed) { walk = Mathf.Clamp01(s / WalkClipSpeed); idle = 1f - walk; run = 0f; }
-            else { run = Mathf.Clamp01((s - WalkClipSpeed) / (RunClipSpeed - WalkClipSpeed)); walk = 1f - run; idle = 0f; }
-            m_Mixer.SetInputWeight(0, idle);
-            m_Mixer.SetInputWeight(1, walk);
-            m_Mixer.SetInputWeight(2, run);
-            // Feet keep pace with the ground.
-            m_Walk.SetSpeed(Mathf.Clamp(s / WalkClipSpeed, 0.6f, 2f));
-            m_Run.SetSpeed(Mathf.Clamp(s / RunClipSpeed, 0.7f, 1.6f));
+            int last = k_Speeds.Length - 1;
+            for (int i = 0; i <= last; i++) m_Mixer.SetInputWeight(i, 0f);
+            if (s >= k_Speeds[last])
+            {
+                // Faster than the sprint recording: play it faster still.
+                m_Mixer.SetInputWeight(last, 1f);
+                m_Playables[last].SetSpeed(k_TimeScales[last] * Mathf.Min(s / k_Speeds[last], 1.5f));
+                return;
+            }
+            m_Playables[last].SetSpeed(k_TimeScales[last]);
+            for (int i = 0; i < last; i++)
+            {
+                if (s > k_Speeds[i + 1]) continue;
+                float t = Mathf.InverseLerp(k_Speeds[i], k_Speeds[i + 1], s);
+                m_Mixer.SetInputWeight(i, 1f - t);
+                m_Mixer.SetInputWeight(i + 1, t);
+                break;
+            }
         }
 
         void OnDestroy()

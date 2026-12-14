@@ -49,8 +49,23 @@ namespace PlayYourComment.Editor
         static void MakeMaterials()
         {
             MakeMaterial("FloorMaterial", Color.white, 0.05f, null);
-            var skin = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Resources}/HumanSkin.png");
-            MakeMaterial("CharacterMaterial", Color.white, 0.15f, skin);
+
+            // The character's parts, each with its own colour and bump pictures (m002 = Male_Adult_01).
+            if (!AssetDatabase.IsValidFolder($"{Resources}/PlayerMaterials")) AssetDatabase.CreateFolder(Resources, "PlayerMaterials");
+            string tex = $"{Resources}/Player/m002_";
+            foreach (var (name, part, smoothness) in new[] { ("Body", "body", 0.2f), ("Head", "head", 0.35f), ("Opacity", "opacity", 0f) })
+            {
+                var mat = MakeMaterial("PlayerMaterials/" + name, Color.white, smoothness, AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_color.png"));
+                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_normal.png");
+                mat.SetTexture("_BumpMap", normal);
+                if (normal != null) mat.EnableKeyword("_NORMALMAP"); else mat.DisableKeyword("_NORMALMAP");
+                bool cutout = part == "opacity"; // eyelashes and hair edges: see-through, both sides
+                mat.SetFloat("_AlphaClip", cutout ? 1f : 0f);
+                mat.SetFloat("_Cutoff", 0.5f);
+                mat.SetFloat("_Cull", cutout ? 0f : 2f);
+                if (cutout) mat.EnableKeyword("_ALPHATEST_ON"); else mat.DisableKeyword("_ALPHATEST_ON");
+                EditorUtility.SetDirty(mat);
+            }
         }
 
         static void MakeScene()
@@ -118,45 +133,4 @@ namespace PlayYourComment.Editor
         }
     }
 
-    /// <summary>Import settings for the character: looping idle / walk / run, crisp colours.</summary>
-    class CharacterImport : AssetPostprocessor
-    {
-        const string Model = "Assets/PlayYourComment/Resources/Human.fbx";
-        const string Skin = "Assets/PlayYourComment/Resources/HumanSkin.png";
-
-        void OnPreprocessModel()
-        {
-            if (assetPath != Model) return;
-            var importer = (ModelImporter)assetImporter;
-            importer.animationType = ModelImporterAnimationType.Generic;
-            importer.materialImportMode = ModelImporterMaterialImportMode.None; // we use our own
-            importer.importCameras = false;
-            importer.importLights = false;
-        }
-
-        void OnPreprocessAnimation()
-        {
-            if (assetPath != Model) return;
-            var importer = (ModelImporter)assetImporter;
-            if (importer.clipAnimations != null && importer.clipAnimations.Length > 0) return;
-            var clips = importer.defaultClipAnimations;
-            foreach (var clip in clips)
-            {
-                bool loop = clip.name.EndsWith("Idle") || clip.name.EndsWith("Walk") || clip.name.EndsWith("Run");
-                clip.loopTime = loop;
-                clip.lockRootPositionXZ = true;
-                clip.lockRootHeightY = false;
-            }
-            importer.clipAnimations = clips;
-        }
-
-        void OnPreprocessTexture()
-        {
-            if (assetPath != Skin) return;
-            var importer = (TextureImporter)assetImporter;
-            importer.filterMode = FilterMode.Point; // a tiny colour chart; keep its colours sharp
-            importer.mipmapEnabled = false;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
-        }
-    }
 }

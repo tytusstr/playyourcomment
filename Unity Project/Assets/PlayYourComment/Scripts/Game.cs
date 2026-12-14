@@ -16,7 +16,7 @@ namespace PlayYourComment
             QualitySettings.SetQualityLevel(phone ? 0 : 1, true);
 
             var floor = EndlessFloor.Create(Resources.Load<Material>("FloorMaterial"));
-            var player = Player.Create(Resources.Load<Material>("CharacterMaterial"));
+            var player = Player.Create();
             floor.follow = player.transform;
 
             if (phone) player.touch = TouchControls.Create();

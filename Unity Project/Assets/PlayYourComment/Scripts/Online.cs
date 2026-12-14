@@ -16,7 +16,7 @@ namespace PlayYourComment
     /// </summary>
     public class Online : MonoBehaviour, INetworkRunnerCallbacks
     {
-        /// <summary>The most people the online server takes at once (the Photon plan's limit).</summary>
+        /// <summary>The most people the online server takes at once: the Photon app is on the free 20 CCU plan (everyone connected counts).</summary>
         public const int DefaultMaxPlayers = 20;
         /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
         public const int NetworkVersion = 1;
@@ -66,10 +66,11 @@ namespace PlayYourComment
             if (WebPage.Covered) return; // still on the Enter screen
             if (!m_Started)
             {
-                // Pressing Enter always puts you online first.
+                // The page asks to join ("join") as soon as you press Enter, unless people are
+                // already waiting in line for a place (then it shows the waiting screen first).
                 m_Started = true;
                 m_LastInput = Time.unscaledTime;
-                GoOnline();
+                m_NextCheck = Time.unscaledTime + CheckEvery;
                 return;
             }
 
@@ -91,10 +92,15 @@ namespace PlayYourComment
 
         // ---- Switching ----
 
-        /// <summary>From the page's Settings: "online" or "offline".</summary>
+        /// <summary>
+        /// From the page: "join" (on Enter, and when it's your turn in the waiting line: tries to get
+        /// in, and if it's full simply stays offline so the page can keep you waiting), or from Settings:
+        /// "online" / "offline".
+        /// </summary>
         public void SetMode(string mode)
         {
             if (Current == Mode.Connecting) return; // (the page waits too)
+            if (mode == "join") { if (Current == Mode.Offline) { m_LastInput = Time.unscaledTime; GoOnline(quietIfFull: true); } return; }
             if (mode == "offline") { if (Current == Mode.Online) GoOffline(null); return; }
             if (mode != "online" || Current != Mode.Offline) return;
             if (Full) { WebPage.Notice("The online server is full right now. Try again in a bit."); return; }
@@ -102,7 +108,7 @@ namespace PlayYourComment
             GoOnline();
         }
 
-        async void GoOnline()
+        async void GoOnline(bool quietIfFull = false)
         {
             Current = Mode.Connecting;
             Report();
@@ -136,7 +142,7 @@ namespace PlayYourComment
                 bool full = reason == ShutdownReason.GameIsFull || reason == ShutdownReason.MaxCcuReached;
                 if (full) m_Count = m_MaxPlayers;
                 Drop(runner);
-                SetOffline(full
+                SetOffline(full && quietIfFull ? null : full
                     ? "The online server is full, so you're playing offline. You can switch back in Settings when there's room."
                     : "Couldn't reach the online server, so you're playing offline. You can try again in Settings.");
                 return;

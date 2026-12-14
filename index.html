@@ -101,6 +101,21 @@
       -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
       font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
     #notice.shown { opacity: 1; transform: translate(-50%, 0); }
+    /* Waiting for a place online (when it's full): your place in line, and a way to play offline now. */
+    #waiting { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.82);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #fff; text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #waiting.shown { display: grid; }
+    #waiting .box { display: flex; flex-direction: column; align-items: center; padding: 24px; max-width: 340px; }
+    #waiting .label { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+    #waitAhead { margin-top: 18px; font-size: 64px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+    #waitAheadText { margin-top: 10px; font-size: 15px; color: rgba(255,255,255,0.9); }
+    #waitDetail { margin-top: 18px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.5); }
+    #playOffline { margin-top: 30px; padding: 14px 22px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.25em; text-indent: 0.25em; text-transform: uppercase;
+      color: rgba(255,255,255,0.9); background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
+    #playOffline:hover, #playOffline:focus-visible { color: #000; background: #fff; border-color: #fff; }
   </style>
 </head>
 <body>
@@ -128,6 +143,15 @@
   </div>
   <div id="onlineCount" aria-live="polite" data-nosnippet><i></i><b id="onlineText"></b><span id="onlineMode"></span></div>
   <div id="notice" role="status" aria-live="polite" data-nosnippet></div>
+  <div id="waiting" role="dialog" aria-label="Waiting for a place online" data-nosnippet>
+    <div class="box">
+      <div class="label">Online is full</div>
+      <div id="waitAhead" aria-live="polite">–</div>
+      <div id="waitAheadText">players ahead of you</div>
+      <div id="waitDetail">You'll join automatically when it's your turn.</div>
+      <button id="playOffline" type="button">Play offline now</button>
+    </div>
+  </div>
   <script>
     // Phones (Safari) can refuse to restart sound when you come back to the page; that's not
     // fatal, so try again on the next touch instead of stopping the game.
@@ -201,9 +225,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/3de43d58c39a5d927a11dd03b1edf15d.data.unityweb" : "Build/4481139bb153f232e9c55b7a987e45ae.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/5991c65ae8a6b7393582168ea13409e7.data.unityweb" : "Build/f0ac33183af8dede36b025efcb1d5dbb.data.unityweb",
       frameworkUrl: "Build/6e5594e7f725d419adea62104607cff8.framework.js.unityweb",
-      codeUrl: "Build/8d5facab3f57acd53a4af91e195e9c9f.wasm.unityweb",
+      codeUrl: "Build/6628351ebdb3406eab5cdf7248a6e30f.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -312,9 +336,21 @@
       settingsButton.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     });
 
-    // Online or offline (Online.cs). The game reports its state; the Settings buttons ask it to
-    // switch. Online can't be picked while the online server is full.
+    // Testing only, and only on this computer: a separate test room for test players
+    // (?testroom=N), optionally with a smaller limit (?testmax=N), with its own waiting line.
+    // The real site ignores these.
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      var params = new URLSearchParams(location.search);
+      window.testRoom = parseInt(params.get("testroom"), 10) || 0;
+      window.testMaxPlayers = parseInt(params.get("testmax"), 10) || 0;
+    }
+
+    // Online or offline (Online.cs). The game reports its state; the page asks it to join when
+    // you press Enter, and to switch from Settings. Online can't be picked from Settings while
+    // the online server is full.
     var online = { mode: "connecting", count: -1, max: 0 };
+    var joining = false; // asked the game to join; waiting for how it went
+    var wantOnline = false; // you want to be online (Enter, or Settings' Online), not offline
     var onlineCount = document.getElementById("onlineCount"), onlineText = document.getElementById("onlineText"), onlineMode = document.getElementById("onlineMode");
     var modeOnline = document.getElementById("modeOnline"), modeOffline = document.getElementById("modeOffline"), modeNote = document.getElementById("modeNote");
     function showOnline() {
@@ -333,16 +369,154 @@
         : "Playing on your own.";
     }
     window.onlineState = function (mode, count, max) {
+      var was = online.mode;
       online = { mode: mode, count: count, max: max };
+      if (joining && mode !== "connecting" && (was === "connecting" || mode === "online")) {
+        joining = false;
+        if (mode === "online" && !wantOnline) {
+          askMode("offline"); // got in just as you chose to play offline
+        } else if (mode === "online") {
+          if (waitingShown) showNotice("You're in. You're playing online now.");
+          leaveLine();
+          hideWaiting();
+        } else if (wantOnline && count >= max && max > 0 && !line.id) {
+          joinLine(); // full: wait in line for a place
+        }
+      }
       showOnline();
+      if (waitingShown) showWaitDetail();
     };
     function askMode(mode) {
-      if (!window.unityGame) return;
+      // (Enter can come a moment before the game has finished starting up.)
+      if (!window.unityGame) { setTimeout(function () { askMode(mode); }, 250); return; }
       try { window.unityGame.SendMessage("Online", "SetMode", mode); } catch (e) {}
     }
-    modeOnline.addEventListener("click", function () { if (online.mode === "offline") askMode("online"); });
-    modeOffline.addEventListener("click", function () { if (online.mode === "online") askMode("offline"); });
+    function askJoin() { joining = true; askMode("join"); }
+    // Settings' Online respects the line too: if people are waiting, you wait with them.
+    modeOnline.addEventListener("click", function () { if (online.mode === "offline") checkLineThenJoin(); });
+    modeOffline.addEventListener("click", function () { if (online.mode === "online") { wantOnline = false; askMode("offline"); } });
     showOnline();
+
+    // ---- The waiting line (only while online is full) ----
+    // Kept in this game's own Firebase database (project "play-your-comment"): each waiting
+    // player is a random id with when they joined the line (t) and when they were last there
+    // (s, refreshed every few seconds). Nothing else is stored. Whoever's at the front tries to
+    // get in every few seconds; a place you leave (or stop refreshing) is gone shortly after.
+    var LINE_URL = "https://play-your-comment-default-rtdb.firebaseio.com/" + (window.testRoom ? "test" + window.testRoom : "queue");
+    var STALE = 25000; // someone not seen for this long isn't counted (their tab closed or slept)
+    var line = { id: null, t: 0, offset: 0, timer: null, tryAt: 0 };
+    var waiting = document.getElementById("waiting"), waitAhead = document.getElementById("waitAhead");
+    var waitAheadText = document.getElementById("waitAheadText"), waitDetail = document.getElementById("waitDetail");
+    var waitingShown = false;
+    var SERVER_TIME = { ".sv": "timestamp" };
+
+    function lineFetch(path, options) {
+      return fetch(LINE_URL + path + ".json", options).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
+    }
+    function randomId() {
+      var a = new Uint8Array(12); crypto.getRandomValues(a);
+      return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    }
+    // On Enter (and Settings' Online): straight in if nobody's waiting, otherwise into the line.
+    function checkLineThenJoin() {
+      wantOnline = true;
+      lineFetch("").then(function (all) {
+        var now = Date.now(), waitingNow = 0;
+        Object.keys(all || {}).forEach(function (id) { var e = all[id]; if (e && typeof e.s === "number" && e.s >= now - STALE) waitingNow++; });
+        if (waitingNow > 0) joinLine(); else askJoin();
+      }).catch(function () { askJoin(); });
+    }
+    function joinLine() {
+      showWaiting();
+      if (line.id) return;
+      line.id = randomId();
+      lineFetch("/" + line.id, { method: "PUT", body: JSON.stringify({ t: SERVER_TIME, s: SERVER_TIME }) }).then(function (e) {
+        line.t = e.t;
+        line.offset = e.t - Date.now();
+        tickLine();
+      }).catch(function () {
+        line.id = null;
+        hideWaiting();
+        showNotice("Online is full, so you're playing offline. You can switch back in Settings when there's room.");
+      });
+      clearInterval(line.timer);
+      line.timer = setInterval(tickLine, 4000);
+    }
+    function tickLine() {
+      if (!line.id || !line.t) return;
+      var id = line.id;
+      lineFetch("/" + id, { method: "PATCH", body: JSON.stringify({ s: SERVER_TIME }) }).then(function (e) {
+        line.offset = e.s - Date.now();
+        return lineFetch("");
+      }).then(function (all) {
+        if (line.id !== id) return;
+        var now = Date.now() + line.offset, ahead = 0;
+        Object.keys(all || {}).forEach(function (other) {
+          var e = all[other];
+          if (!e || typeof e.s !== "number" || typeof e.t !== "number") return;
+          // Long gone (a closed tab): tidy their place away.
+          if (e.s < now - 60000) { fetch(LINE_URL + "/" + other + ".json", { method: "DELETE" }).catch(function () {}); return; }
+          if (other !== id && e.s >= now - STALE && (e.t < line.t || (e.t === line.t && other < id))) ahead++;
+        });
+        showAhead(ahead);
+        // Your turn: try to get in (again every few seconds until a place opens).
+        if (ahead === 0 && !joining && online.mode === "offline" && Date.now() >= line.tryAt) {
+          line.tryAt = Date.now() + 5000;
+          askJoin();
+        }
+      }).catch(function (status) {
+        // Your place was cleared (the page slept a long time): take a new one at the back.
+        if (line.id === id && (status === 401 || status === 403)) { line.id = null; line.t = 0; joinLine(); }
+      });
+    }
+    function leaveLine() {
+      clearInterval(line.timer);
+      if (line.id) fetch(LINE_URL + "/" + line.id + ".json", { method: "DELETE", keepalive: true }).catch(function () {});
+      line.id = null; line.t = 0;
+    }
+    window.addEventListener("pagehide", leaveLine);
+    function showAhead(n) {
+      waitAhead.textContent = n === 0 ? "Next" : String(n);
+      waitAheadText.textContent = n === 0 ? "You're next in line" : n === 1 ? "player ahead of you" : "players ahead of you";
+      showWaitDetail();
+    }
+    function showWaitDetail() {
+      var playing = online.max > 0 && online.count >= 0 ? Math.min(online.count, online.max) + " of " + online.max + " playing online. " : "";
+      waitDetail.textContent = playing + "You'll join automatically when it's your turn.";
+    }
+    function showWaiting() {
+      if (waitingShown) return;
+      waitingShown = true;
+      waitAhead.textContent = "–";
+      waitAheadText.textContent = "players ahead of you";
+      showWaitDetail();
+      waiting.classList.add("shown");
+      if (settingsOpen) setSettingsOpen(false);
+      if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
+      document.getElementById("playOffline").focus({ preventScroll: true });
+    }
+    function hideWaiting() {
+      if (!waitingShown) return;
+      waitingShown = false;
+      waiting.classList.remove("shown");
+      canvas.focus({ preventScroll: true });
+    }
+    document.getElementById("playOffline").addEventListener("click", function () {
+      wantOnline = false;
+      leaveLine();
+      hideWaiting();
+      showNotice("You're playing offline. You can switch to online in Settings when there's room.");
+    });
+    // While waiting, the game behind doesn't move or look around.
+    ["keydown", "keyup", "keypress", "mousedown", "mouseup", "mousemove", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "pointermove"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!waitingShown) return;
+        if (type.indexOf("key") === 0) { e.stopImmediatePropagation(); return; }
+        if (e.target && e.target.closest && e.target.closest("#waiting")) return;
+        e.stopImmediatePropagation();
+      }, { capture: true, passive: false });
+      waiting.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+    });
 
     var noticeTimer = null, notice = document.getElementById("notice");
     window.showNotice = function (text) {
@@ -351,14 +525,6 @@
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(function () { notice.classList.remove("shown"); }, 6000);
     };
-
-    // Testing only, and only on this computer: a separate test room for test players
-    // (?testroom=N), optionally with a smaller limit (?testmax=N). The real site ignores these.
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
-      var params = new URLSearchParams(location.search);
-      window.testRoom = parseInt(params.get("testroom"), 10) || 0;
-      window.testMaxPlayers = parseInt(params.get("testmax"), 10) || 0;
-    }
 
     function enterGame() {
       if (!ready || entered) return;
@@ -372,12 +538,13 @@
       loading.style.pointerEvents = "none";
       setTimeout(function () { if (loading.parentNode) loading.remove(); }, 450);
       canvas.focus({ preventScroll: true });
+      checkLineThenJoin(); // online first: straight in, or the waiting line if it's full
     }
     enter.addEventListener("click", enterGame);
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/b0d5b7d5901809991fa8032a9923db13.loader.js";
+    script.src = "Build/443f37a984b770978d881047bc5ab5ca.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

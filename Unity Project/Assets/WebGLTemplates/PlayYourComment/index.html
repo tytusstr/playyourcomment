@@ -139,8 +139,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
     #waiting.shown, #lost.shown { display: grid; }
     #lost .label { margin-top: 0; }
-    #lostTitle { margin-top: 14px; font-size: 26px; font-weight: 600; line-height: 1.2; }
-    #lostDetail { margin-top: 10px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,0.6); }
+    #lostTitle { margin-top: 0; font-size: 26px; font-weight: 600; line-height: 1.2; }
     #lost .buttons { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; width: 220px; }
     #lost .buttons button { margin-top: 0; width: 100%; }
     #reconnect { color: #000 !important; background: #fff !important; border-color: #fff !important; }
@@ -197,9 +196,7 @@
   </div>
   <div id="lost" role="dialog" aria-label="Lost connection" data-nosnippet>
     <div class="box">
-      <div class="label">Online</div>
       <div id="lostTitle">You lost connection</div>
-      <div id="lostDetail">Reconnect to keep playing with everyone, or play offline on your own.</div>
       <div class="buttons">
         <button id="reconnect" type="button">Reconnect</button>
         <button id="lostOffline" type="button">Play offline</button>
@@ -672,9 +669,6 @@
       wantOnline = false;
       joining = false;
       document.getElementById("lostTitle").textContent = why === "away" ? "You were away for a while" : "You lost connection";
-      document.getElementById("lostDetail").textContent = why === "away"
-        ? "So you were taken offline. Reconnect to play with everyone again, or keep playing offline."
-        : "Reconnect to keep playing with everyone, or play offline on your own.";
       if (settingsOpen) setSettingsOpen(false);
       if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
       lostShown = true;

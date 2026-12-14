@@ -30,8 +30,11 @@ namespace PlayYourComment
         /// <summary>Which way you face (degrees) and how fast you move along the ground (m/s), shared online.</summary>
         public float Yaw => m_Yaw;
         public float GroundSpeed { get; private set; }
-        /// <summary>Which of the characters you are (CharacterBody.Characters): picked at random each visit, shared online.</summary>
+        /// <summary>Which of the characters you are (CharacterBody.Characters): picked in Settings (at random at first), shared online.</summary>
         public int Character { get; private set; }
+        // The one you picked; the owner's special one only counts once you're proved to be the owner.
+        int m_Wanted;
+        CharacterPreview m_Preview;
         float m_Sensitivity = 1f;
         // A jump pressed a moment before landing still happens on landing (so presses aren't lost).
         const float JumpBuffer = 0.2f;
@@ -59,6 +62,21 @@ namespace PlayYourComment
         // Called by the page's Settings panel (index.html) through SendMessage.
         public void SetFieldOfView(float degrees) => Camera.fieldOfView = Mathf.Clamp(degrees, 50f, 110f);
         public void SetSensitivity(float multiplier) => m_Sensitivity = Mathf.Clamp(multiplier, 0.1f, 5f);
+        // Settings' Character tab: which character you are, and the turnable picture of it.
+        public void SetCharacter(int character)
+        {
+            m_Wanted = CharacterBody.Valid(character);
+            if (m_Preview != null) m_Preview.Wear(CharacterBody.Valid(m_Wanted, Online.IAmOwner));
+        }
+        public void PreviewShow(string rect)
+        {
+            if (m_Preview == null) m_Preview = gameObject.AddComponent<CharacterPreview>();
+            m_Preview.Show(CharacterBody.Valid(m_Wanted, Online.IAmOwner), rect);
+            ShowTouchControls(false); // (the phone's buttons would show through the see-through panel)
+        }
+        public void PreviewHide() { if (m_Preview != null) m_Preview.Hide(); ShowTouchControls(true); }
+        void ShowTouchControls(bool shown) { if (touch != null && touch.TryGetComponent<Canvas>(out var c)) c.enabled = shown; }
+        public void PreviewTurn(float pixels) { if (m_Preview != null) m_Preview.Turn(pixels); }
 
         public static Player Create()
         {
@@ -86,7 +104,7 @@ namespace PlayYourComment
             cam.AddComponent<AudioListener>();
 
             // Your own body: you see its shadow (the camera sits inside its head).
-            player.Character = CharacterBody.RandomCharacter();
+            player.Character = player.m_Wanted = CharacterBody.RandomCharacter();
             player.m_Body = CharacterBody.Create(go.transform, shadowOnly: true, player.Character);
             player.m_Footsteps = Footsteps.Create(go);
             if (player.m_Body != null) player.m_Footsteps.FollowFeet(player.m_Body.transform);
@@ -95,8 +113,9 @@ namespace PlayYourComment
 
         void Update()
         {
-            // The owner (signed in with their private link) wears their own special character.
-            if (Online.IAmOwner && Character != CharacterBody.OwnerSkin) Wear(CharacterBody.OwnerSkin);
+            // The character you picked (the owner's special one only once the page has proved it's you).
+            int want = CharacterBody.Valid(m_Wanted, Online.IAmOwner);
+            if (want != Character) Wear(want);
             if (WebPage.Covered) return; // still on the Enter screen
 
             Look();

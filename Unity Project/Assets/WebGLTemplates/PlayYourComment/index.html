@@ -85,10 +85,31 @@
     #settingsButton:focus-visible { border-color: rgba(255,255,255,0.6); }
     #settingsPanel { position: fixed; top: calc(max(14px, env(safe-area-inset-top)) + 48px); right: max(14px, env(safe-area-inset-right)); z-index: 5;
       width: 260px; box-sizing: border-box; padding: 16px 16px 12px; display: none;
-      background: rgba(20,20,22,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #fff;
+      background: rgba(20,20,22,0.78); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #fff;
       -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
       font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
     #settingsPanel.open { display: block; }
+    /* Two tabs: Settings and Character. On Character the panel is see-through (no blur) so the
+       game's picture of your character, drawn right under the stage, shows clearly. */
+    #settingsTabs { display: flex; padding: 2px; margin: 0 0 14px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+    #settingsTabs button { flex: 1; padding: 6px 0; border: none; border-radius: 6px; background: none; cursor: pointer; outline: none;
+      font: inherit; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
+    #settingsTabs button[aria-selected="true"] { background: rgba(255,255,255,0.16); color: #fff; }
+    #settingsTabs button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+    #settingsPanel.character { background: rgba(20,20,22,0.42); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #characterPage { display: none; }
+    #settingsPanel.character #characterPage { display: block; }
+    #settingsPanel.character #settingsPage { display: none; }
+    #charStage { position: relative; height: min(320px, calc(100vh - 170px)); min-height: 150px; cursor: grab; touch-action: none; }
+    #charStage:active { cursor: grabbing; }
+    .charArrow { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center; padding: 0;
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 50%; background: rgba(20,20,22,0.55); color: #fff; cursor: pointer; outline: none;
+      -webkit-tap-highlight-color: transparent; }
+    .charArrow:hover { background: rgba(20,20,22,0.75); }
+    .charArrow:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.4); }
+    #charPrev { left: 0; } #charNext { right: 0; }
+    #charLabel { margin-top: 8px; text-align: center; font-size: 12px; color: rgba(255,255,255,0.75); font-variant-numeric: tabular-nums; }
+    #charHint { margin-top: 3px; text-align: center; font-size: 11px; color: rgba(255,255,255,0.45); }
     #settingsPanel h2 { margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
     .setting { margin-bottom: 14px; }
     .setting .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
@@ -208,7 +229,16 @@
     </svg>
   </button>
   <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
-    <h2>Settings</h2>
+    <div id="settingsTabs" role="tablist"><button id="tabSettings" type="button" role="tab" aria-selected="true">Settings</button><button id="tabCharacter" type="button" role="tab" aria-selected="false">Character</button></div>
+    <div id="characterPage">
+      <div id="charStage" aria-label="Your character (drag to turn it around)">
+        <button id="charPrev" class="charArrow" type="button" aria-label="Previous character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="charNext" class="charArrow" type="button" aria-label="Next character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div id="charLabel" aria-live="polite"></div>
+      <div id="charHint">Drag to turn around</div>
+    </div>
+    <div id="settingsPage">
     <div class="setting"><div class="row"><label for="settingsName">Name</label></div>
       <input id="settingsName" class="name" type="text" maxlength="16" placeholder="No name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
       <div id="nameNote" aria-live="polite"></div></div>
@@ -226,6 +256,7 @@
     <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
       <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
     <button id="settingsReset" type="button">Reset to defaults</button>
+    </div>
   </div>
   <div id="chat" data-nosnippet>
     <div id="chatWrap"><div id="chatList" role="log" aria-live="polite" aria-label="Chat"></div>
@@ -423,8 +454,71 @@
       try {
         window.unityGame.SendMessage("Player", "SetFieldOfView", Number(fovInput.value));
         window.unityGame.SendMessage("Player", "SetSensitivity", Number(sensInput.value));
+        window.unityGame.SendMessage("Player", "SetCharacter", character);
       } catch (e) {}
     }
+
+    // Your character (Settings' Character tab): one of the game's characters, picked at random
+    // the first time and then remembered here. The owner also has their own special one (the
+    // last), only once the page has proved it's them; it's theirs to pick or not.
+    var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
+    var pageIsOwner = false;
+    var character = loadSetting("character", NaN);
+    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character))) {
+      character = Math.floor(Math.random() * CHARACTERS);
+      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
+    }
+    var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
+    var characterTab = false;
+    function characterCount() { return CHARACTERS + (pageIsOwner ? 1 : 0); }
+    function showCharacter() {
+      var n = characterCount();
+      if (character >= CHARACTERS && !pageIsOwner) { charLabel.textContent = "Character"; return; }
+      charLabel.textContent = (character >= CHARACTERS ? "Suit (only you) · " : "") + (character + 1) + " of " + n;
+    }
+    function stepCharacter(d) {
+      var n = characterCount();
+      character = ((character + d) % n + n) % n;
+      try { localStorage.setItem("pyc.character", String(character)); } catch (e) {}
+      showCharacter();
+      if (window.unityGame) try { window.unityGame.SendMessage("Player", "SetCharacter", character); } catch (e) {}
+    }
+    document.getElementById("charPrev").addEventListener("click", function () { stepCharacter(-1); });
+    document.getElementById("charNext").addEventListener("click", function () { stepCharacter(1); });
+    window.ownerProved = function () { pageIsOwner = true; showCharacter(); };
+    // The game draws the character right under the stage: tell it where the stage is.
+    function placePreview() {
+      if (!window.unityGame) return;
+      if (!(settingsOpen && characterTab)) { try { window.unityGame.SendMessage("Player", "PreviewHide"); } catch (e) {} return; }
+      var r = charStage.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      if (!c.width || !c.height) return;
+      var rect = [(r.left - c.left) / c.width, (r.top - c.top) / c.height, r.width / c.width, r.height / c.height].map(function (v) { return v.toFixed(4); }).join(",");
+      try { window.unityGame.SendMessage("Player", "PreviewShow", rect); } catch (e) {}
+    }
+    window.addEventListener("resize", function () { if (settingsOpen && characterTab) setTimeout(placePreview, 50); });
+    function showTab(isCharacter) {
+      characterTab = isCharacter;
+      settingsPanel.classList.toggle("character", isCharacter);
+      document.getElementById("tabSettings").setAttribute("aria-selected", isCharacter ? "false" : "true");
+      document.getElementById("tabCharacter").setAttribute("aria-selected", isCharacter ? "true" : "false");
+      showCharacter();
+      placePreview();
+    }
+    document.getElementById("tabSettings").addEventListener("click", function () { showTab(false); });
+    document.getElementById("tabCharacter").addEventListener("click", function () { showTab(true); });
+    // Drag on the stage (mouse or finger) to turn it around.
+    var dragX = null;
+    charStage.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".charArrow")) return;
+      dragX = e.clientX;
+      try { charStage.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    charStage.addEventListener("pointermove", function (e) {
+      if (dragX === null) return;
+      var dx = e.clientX - dragX; dragX = e.clientX;
+      if (dx && window.unityGame) try { window.unityGame.SendMessage("Player", "PreviewTurn", dx); } catch (err) {}
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (t) { charStage.addEventListener(t, function () { dragX = null; }); });
     function saveSettings() {
       try { localStorage.setItem("pyc.fov", fovInput.value); localStorage.setItem("pyc.sensitivity", sensInput.value); } catch (e) {}
       showValues();
@@ -442,6 +536,7 @@
       settingsOpen = open;
       settingsPanel.classList.toggle("open", open);
       settingsButton.setAttribute("aria-expanded", open ? "true" : "false");
+      placePreview();
       if (open) { if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {} }
       else { settingsButton.blur(); canvas.focus({ preventScroll: true }); }
     }
@@ -1009,6 +1104,7 @@
       if (!window.unityGame) { setTimeout(tellGameOwner, 250); return; }
       ownerToken().then(function () {
         try { window.unityGame.SendMessage("Online", "SetOwner", "1"); } catch (e) {}
+        if (window.ownerProved) window.ownerProved();
       }).catch(function () {}).then(function () { ownerSigningIn = false; });
     }
     try { ownerSigningIn = !!localStorage.getItem("pyc.owner"); } catch (e) {}

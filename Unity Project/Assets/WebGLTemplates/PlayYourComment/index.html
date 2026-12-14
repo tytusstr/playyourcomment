@@ -43,6 +43,22 @@
     #loading.ready #bar { opacity: 0; pointer-events: none; }
     #loading.ready #title { opacity: 1; }
     #loading.ready #enter { opacity: 1; pointer-events: auto; transform: none; }
+    /* Your name, above Enter (remembered for next time). */
+    #nameForm { margin: -14px 0 6px; display: flex; flex-direction: column; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+    #loading.ready #nameForm { opacity: 1; pointer-events: auto; }
+    #loading.connecting #nameForm { opacity: 0; pointer-events: none; }
+    input.name { -webkit-user-select: text; user-select: text; box-sizing: border-box; outline: none; -webkit-appearance: none; appearance: none;
+      font: 400 16px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; transition: border-color 0.2s ease, background-color 0.2s ease; }
+    input.name::placeholder { color: rgba(255,255,255,0.38); }
+    input.name:focus { border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.09); }
+    #nameInput { width: 179px; padding: 13px 12px; text-align: center; }
+    #nameError { min-height: 16px; margin-top: 8px; font: 400 12px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #ff8a80; text-align: center; }
+    /* Name tags above other players (placed by the game every frame). */
+    #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+    .tag { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform, opacity; transform-origin: 50% 100%;
+      padding: 3px 8px 4px; border-radius: 7px; background: rgba(15,15,18,0.5); color: #fff;
+      font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
     /* After Enter, while joining the online world: three dots in place of the button. */
     #enterSlot { display: grid; place-items: center; }
     #enterSlot > * { grid-area: 1 / 1; }
@@ -96,6 +112,9 @@
     .modes button[aria-pressed="true"] { background: rgba(255,255,255,0.16); color: #fff; }
     .modes button:disabled { cursor: default; color: rgba(255,255,255,0.28); }
     .modes button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+    #settingsName { width: 100%; padding: 7px 10px; font-size: 14px; }
+    #nameNote { min-height: 15px; margin-top: 6px; font-size: 11px; color: rgba(255,255,255,0.45); }
+    #nameNote.bad { color: #ff8a80; }
     #modeNote { min-height: 15px; margin-top: 7px; font-size: 11px; color: rgba(255,255,255,0.45); }
     /* How many are online: bottom left. */
     #onlineCount { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 4;
@@ -134,7 +153,8 @@
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
-  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
   <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>
@@ -143,6 +163,9 @@
   </button>
   <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
     <h2>Settings</h2>
+    <div class="setting"><div class="row"><label for="settingsName">Name</label></div>
+      <input id="settingsName" class="name" type="text" maxlength="16" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <div id="nameNote" aria-live="polite"></div></div>
     <div class="setting"><div class="row"><label id="modeLabel">Server</label></div>
       <div class="modes" role="group" aria-labelledby="modeLabel">
         <button id="modeOnline" type="button" aria-pressed="false">Online</button><button id="modeOffline" type="button" aria-pressed="false">Offline</button>
@@ -271,7 +294,8 @@
       window.addEventListener(type, function (e) {
         if (entered && !holding) return; // (after Enter, still blocked until you're connected)
         if (e.target && e.target.closest && e.target.closest("#enter")) return;
-        if (type === "keydown" && (e.key === "Enter" || e.key === " ")) { e.stopImmediatePropagation(); if (ready) { e.preventDefault(); enterGame(); } return; }
+        var typing = e.target && e.target.id === "nameInput";
+        if (type === "keydown" && (e.key === "Enter" || (e.key === " " && !typing))) { e.stopImmediatePropagation(); if (ready) { e.preventDefault(); enterGame(); } return; }
         e.stopImmediatePropagation();
       }, { capture: true, passive: false });
     });
@@ -281,6 +305,8 @@
       if (ready) return;
       ready = true;
       loading.classList.add("ready");
+      // (On computers the name box is ready to type in; phones wait for a tap, so no keyboard pops up.)
+      if (!window.isMobileDevice() && !nameInput.value) setTimeout(function () { nameInput.focus({ preventScroll: true }); }, 50);
     };
 
     // Computers look around with the mouse; browsers only allow capturing it during a click.
@@ -455,11 +481,16 @@
     showOnline();
 
     // ---- The waiting line (only while online is full) ----
-    // Kept in this game's own Firebase database (project "play-your-comment"): each waiting
-    // player is a random id with when they joined the line (t) and when they were last there
-    // (s, refreshed every few seconds). Nothing else is stored. Whoever's at the front tries to
-    // get in every few seconds; a place you leave (or stop refreshing) is gone shortly after.
-    var LINE_URL = "https://play-your-comment-default-rtdb.firebaseio.com/" + (window.testRoom ? "test" + window.testRoom : "queue");
+    // Kept in this game's own Firebase database (project "play-your-comment"). Each waiting
+    // player signs in anonymously (no name, email or anything else: just a random account id
+    // Firebase makes) and their place is stored under that id: when they joined the line (t)
+    // and when they were last there (s, refreshed every few seconds). The database's rules
+    // (Firebase/database.rules.json) let only you write or remove your own place, fix t to the
+    // server's clock (no cutting in), and let anyone tidy away a place that's been dead a minute.
+    var DB_URL = "https://play-your-comment-default-rtdb.firebaseio.com/";
+    var LINE_URL = DB_URL + (window.testRoom ? "test" + window.testRoom : "queue");
+    // Firebase's web key is public by design (it names the project; the rules do the protecting).
+    var FIREBASE_KEY = "AIzaSyAlJN_aOiK7Cqiayasctzl1tl32QxLN54w";
     var STALE = 25000; // someone not seen for this long isn't counted (their tab closed or slept)
     var line = { id: null, t: 0, offset: 0, timer: null, tryAt: 0 };
     var waiting = document.getElementById("waiting"), waitAhead = document.getElementById("waitAhead");
@@ -467,12 +498,39 @@
     var waitingShown = false;
     var SERVER_TIME = { ".sv": "timestamp" };
 
-    function lineFetch(path, options) {
-      return fetch(LINE_URL + path + ".json", options).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
+    // Anonymous sign-in, kept between visits (so you're the same account next time).
+    var auth = { uid: null, token: null, expires: 0, pending: null };
+    function postJSON(url, body, form) {
+      return fetch(url, form
+        ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
     }
-    function randomId() {
-      var a = new Uint8Array(12); crypto.getRandomValues(a);
-      return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    function signIn() {
+      if (auth.token && Date.now() < auth.expires) return Promise.resolve(auth);
+      if (auth.pending) return auth.pending;
+      var saved = null;
+      try { saved = localStorage.getItem("pyc.lineAuth"); } catch (e) {}
+      var got = function (uid, token, refresh, seconds) {
+        auth.uid = uid; auth.token = token; auth.expires = Date.now() + (parseInt(seconds, 10) - 300) * 1000;
+        try { localStorage.setItem("pyc.lineAuth", refresh); } catch (e) {}
+        auth.pending = null;
+        return auth;
+      };
+      var fresh = function () {
+        return postJSON("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FIREBASE_KEY, { returnSecureToken: true })
+          .then(function (d) { return got(d.localId, d.idToken, d.refreshToken, d.expiresIn); });
+      };
+      auth.pending = (saved
+        ? postJSON("https://securetoken.googleapis.com/v1/token?key=" + FIREBASE_KEY,
+            "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved), true)
+            .then(function (d) { return got(d.user_id, d.id_token, d.refresh_token, d.expires_in); }, fresh)
+        : fresh()).catch(function (e) { auth.pending = null; return Promise.reject(e); });
+      return auth.pending;
+    }
+    function lineFetch(path, options) {
+      var url = LINE_URL + path + ".json" + (auth.token ? "?auth=" + encodeURIComponent(auth.token) : "");
+      return fetch(url, options).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
     }
     // On Enter (and Settings' Online): straight in if nobody's waiting, otherwise into the line.
     function checkLineThenJoin() {
@@ -485,24 +543,36 @@
     }
     function joinLine() {
       showWaiting();
-      if (line.id) return;
-      line.id = randomId();
-      lineFetch("/" + line.id, { method: "PUT", body: JSON.stringify({ t: SERVER_TIME, s: SERVER_TIME }) }).then(function (e) {
+      if (line.id || line.joiningLine) return;
+      line.joiningLine = true;
+      var place = { method: "PUT", body: JSON.stringify({ t: SERVER_TIME, s: SERVER_TIME }) };
+      signIn().then(function () {
+        // (A place left over from an earlier visit is cleared first, so you join at the back.)
+        return lineFetch("/" + auth.uid, place).catch(function () {
+          return lineFetch("/" + auth.uid, { method: "DELETE" }).then(function () { return lineFetch("/" + auth.uid, place); });
+        });
+      }).then(function (e) {
+        line.joiningLine = false;
+        if (!waitingShown) { lineFetch("/" + auth.uid, { method: "DELETE" }).catch(function () {}); return; } // left meanwhile
+        line.id = auth.uid;
         line.t = e.t;
         line.offset = e.t - Date.now();
+        clearInterval(line.timer);
+        line.timer = setInterval(tickLine, 4000);
         tickLine();
       }).catch(function () {
+        line.joiningLine = false;
         line.id = null;
         hideWaiting();
         showNotice("Online is full, so you're playing offline. You can switch back in Settings when there's room.");
       });
-      clearInterval(line.timer);
-      line.timer = setInterval(tickLine, 4000);
     }
     function tickLine() {
       if (!line.id || !line.t) return;
       var id = line.id;
-      lineFetch("/" + id, { method: "PATCH", body: JSON.stringify({ s: SERVER_TIME }) }).then(function (e) {
+      signIn().then(function () {
+        return lineFetch("/" + id, { method: "PATCH", body: JSON.stringify({ s: SERVER_TIME }) });
+      }).then(function (e) {
         line.offset = e.s - Date.now();
         return lineFetch("");
       }).then(function (all) {
@@ -512,7 +582,7 @@
           var e = all[other];
           if (!e || typeof e.s !== "number" || typeof e.t !== "number") return;
           // Long gone (a closed tab): tidy their place away.
-          if (e.s < now - 60000) { fetch(LINE_URL + "/" + other + ".json", { method: "DELETE" }).catch(function () {}); return; }
+          if (e.s < now - 60000) { lineFetch("/" + encodeURIComponent(other), { method: "DELETE" }).catch(function () {}); return; }
           if (other !== id && e.s >= now - STALE && (e.t < line.t || (e.t === line.t && other < id))) ahead++;
         });
         showAhead(ahead);
@@ -523,12 +593,16 @@
         }
       }).catch(function (status) {
         // Your place was cleared (the page slept a long time): take a new one at the back.
-        if (line.id === id && (status === 401 || status === 403)) { line.id = null; line.t = 0; joinLine(); }
+        if (line.id === id && (status === 401 || status === 403)) {
+          clearInterval(line.timer);
+          line.id = null; line.t = 0;
+          joinLine();
+        }
       });
     }
     function leaveLine() {
       clearInterval(line.timer);
-      if (line.id) fetch(LINE_URL + "/" + line.id + ".json", { method: "DELETE", keepalive: true }).catch(function () {});
+      if (line.id) fetch(LINE_URL + "/" + line.id + ".json?auth=" + encodeURIComponent(auth.token || ""), { method: "DELETE", keepalive: true }).catch(function () {});
       line.id = null; line.t = 0;
     }
     window.addEventListener("pagehide", leaveLine);
@@ -584,8 +658,75 @@
       noticeTimer = setTimeout(function () { notice.classList.remove("shown"); }, 6000);
     };
 
+    // ---- Your name: asked for on the first screen, changeable in Settings, remembered here ----
+    // The game decides what's allowed (NameRules.cs) and every other player's game checks it again.
+    var nameInput = document.getElementById("nameInput"), nameError = document.getElementById("nameError");
+    var settingsName = document.getElementById("settingsName"), nameNote = document.getElementById("nameNote");
+    function savedName() { try { return localStorage.getItem("pyc.name") || ""; } catch (e) { return ""; } }
+    nameInput.value = settingsName.value = savedName();
+    // Asks the game: the cleaned name if it's allowed and now yours, "" if not (or null if the game can't answer).
+    function useName(raw) {
+      if (!window.unityGame) return null;
+      window.nameChecked = null;
+      try { window.unityGame.SendMessage("Online", "SetName", String(raw).slice(0, 64)); } catch (e) { return null; }
+      return window.nameChecked;
+    }
+    function keepName(name) {
+      try { localStorage.setItem("pyc.name", name); } catch (e) {}
+      nameInput.value = settingsName.value = name;
+    }
+    nameInput.addEventListener("input", function () { nameError.textContent = ""; });
+    nameInput.addEventListener("focus", function () { nameError.textContent = ""; });
+    function saveSettingsName() {
+      var raw = settingsName.value.trim();
+      if (!raw) { nameNote.textContent = "Type a name."; nameNote.className = "bad"; return; }
+      var name = useName(raw);
+      if (name === null) return;
+      if (!name) { nameNote.textContent = "That name isn't allowed. Try another."; nameNote.className = "bad"; return; }
+      keepName(name);
+      nameNote.textContent = "Saved. Others see: " + name; nameNote.className = "";
+    }
+    settingsName.addEventListener("change", saveSettingsName);
+    settingsName.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveSettingsName(); settingsName.blur(); } });
+    settingsName.addEventListener("input", function () { nameNote.textContent = ""; nameNote.className = ""; });
+
+    // ---- Name tags over other players (the game says where; names are only ever plain text) ----
+    var tagsLayer = document.getElementById("tags"), tagEls = {}, tagNames = {};
+    window.tagName = function (id, name) {
+      tagNames[id] = name;
+      if (tagEls[id]) tagEls[id].textContent = name;
+    };
+    window.showTags = function (data, count) {
+      var w = canvas.clientWidth, h = canvas.clientHeight, seen = {};
+      for (var i = 0; i < count; i++) {
+        var id = data[i * 4] | 0, x = data[i * 4 + 1] * w, y = (1 - data[i * 4 + 2]) * h, dist = data[i * 4 + 3];
+        var el = tagEls[id];
+        if (!el) {
+          el = tagEls[id] = document.createElement("div");
+          el.className = "tag";
+          el.textContent = tagNames[id] || "Player";
+          tagsLayer.appendChild(el);
+        }
+        var scale = Math.max(0.55, Math.min(1.15, 6 / Math.max(dist, 1)));
+        var fade = dist > 40 ? Math.max(0, 1 - (dist - 40) / 20) : 1;
+        el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%) scale(" + scale.toFixed(3) + ")";
+        el.style.opacity = fade.toFixed(2);
+        el.style.display = "";
+        seen[id] = true;
+      }
+      for (var key in tagEls) if (!seen[key]) { tagEls[key].remove(); delete tagEls[key]; }
+    };
+
     function enterGame() {
       if (!ready || entered) return;
+      var raw = nameInput.value.trim();
+      if (!raw) { nameError.textContent = "Type your name first."; nameInput.focus(); return; }
+      var name = useName(raw);
+      if (name === null) { setTimeout(enterGame, 200); return; } // (the game is still starting up)
+      if (name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
+      keepName(name);
+      nameError.textContent = "";
+      if (document.activeElement === nameInput) nameInput.blur();
       entered = true;
       holding = true; // the world appears once you're connected (or in line, or offline)
       loading.classList.add("connecting");

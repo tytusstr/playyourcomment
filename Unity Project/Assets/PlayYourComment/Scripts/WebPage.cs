@@ -16,6 +16,9 @@ namespace PlayYourComment
         [DllImport("__Internal")] static extern void WebPage_Notice(string text);
         [DllImport("__Internal")] static extern int WebPage_TestRoom();
         [DllImport("__Internal")] static extern int WebPage_TestMaxPlayers();
+        [DllImport("__Internal")] static extern void WebPage_NameChecked(string name);
+        [DllImport("__Internal")] static extern void WebPage_TagName(int id, string name);
+        [DllImport("__Internal")] static extern void WebPage_Tags(float[] data, int count);
         public const bool InBrowser = true;
 #else
         static void WebPage_Ready() { }
@@ -26,6 +29,9 @@ namespace PlayYourComment
         static void WebPage_Notice(string text) => UnityEngine.Debug.Log("Notice: " + text);
         static int WebPage_TestRoom() => 0;
         static int WebPage_TestMaxPlayers() => 0;
+        static void WebPage_NameChecked(string name) => UnityEngine.Debug.Log("Name checked: " + (name.Length > 0 ? name : "(not allowed)"));
+        static void WebPage_TagName(int id, string name) { }
+        static void WebPage_Tags(float[] data, int count) { }
         public const bool InBrowser = false;
 #endif
 
@@ -59,5 +65,14 @@ namespace PlayYourComment
 
         /// <summary>A smaller player limit for testing the full server (0 = the normal one; test rooms only).</summary>
         public static int TestMaxPlayers => WebPage_TestMaxPlayers();
+
+        /// <summary>The answer to the page's name check: the cleaned name, or "" if it isn't allowed.</summary>
+        public static void NameChecked(string name) => WebPage_NameChecked(name);
+
+        /// <summary>The (already checked) name for a name tag.</summary>
+        public static void TagName(int id, string name) => WebPage_TagName(id, name);
+
+        /// <summary>Where each name tag goes this frame: id, x, y (0–1 across the screen, from bottom left) and distance, for "count" tags.</summary>
+        public static void Tags(float[] data, int count) => WebPage_Tags(data, count);
     }
 }

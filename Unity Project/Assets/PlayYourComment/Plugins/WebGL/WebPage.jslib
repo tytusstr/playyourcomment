@@ -37,5 +37,20 @@ mergeInto(LibraryManager.library, {
 
   WebPage_TestMaxPlayers: function () {
     return window.testMaxPlayers | 0;
+  },
+
+  // The answer to the page's name check: the cleaned name, or "" if it isn't allowed.
+  WebPage_NameChecked: function (name) {
+    window.nameChecked = UTF8ToString(name);
+  },
+
+  // A name for a name tag (shown with textContent, so it's only ever plain text).
+  WebPage_TagName: function (id, name) {
+    if (typeof window.tagName === "function") window.tagName(id, UTF8ToString(name));
+  },
+
+  // Where the name tags go this frame: [id, x, y, distance] for each.
+  WebPage_Tags: function (data, count) {
+    if (typeof window.showTags === "function") window.showTags(HEAPF32.subarray(data >> 2, (data >> 2) + count * 4), count);
   }
 });

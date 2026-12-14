@@ -19,7 +19,7 @@ namespace PlayYourComment
         /// <summary>The most people the online server takes at once: the Photon app is on the free 20 CCU plan (everyone connected counts).</summary>
         public const int DefaultMaxPlayers = 20;
         /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
-        public const int NetworkVersion = 1;
+        public const int NetworkVersion = 2;
         const string SessionName = "play-your-comment";
         // Away this long without touching anything while online: you're moved offline, so you
         // don't hold a place someone else could use.
@@ -32,6 +32,9 @@ namespace PlayYourComment
         public static readonly List<NetworkPlayer> Players = new List<NetworkPlayer>();
         /// <summary>Your own stand-in while online.</summary>
         public static NetworkPlayer Local { get; internal set; }
+
+        /// <summary>Your name, as others see it ("" until you've given one). Set by the page (SetName).</summary>
+        public static string MyName { get; private set; } = "";
 
         public enum Mode { Offline, Connecting, Online }
         public Mode Current { get; private set; } = Mode.Offline;
@@ -88,6 +91,55 @@ namespace PlayYourComment
                 CheckCount();
             }
             Report();
+        }
+
+        // ---- Your name ----
+
+        /// <summary>From the page: your name. Kept only if it passes NameRules; the page gets the result.</summary>
+        public void SetName(string raw)
+        {
+            string name = NameRules.Check(raw);
+            if (name.Length > 0) MyName = name;
+            WebPage.NameChecked(name);
+        }
+
+        /// <summary>From the page: would this name be allowed? (The answer comes straight back.)</summary>
+        public void CheckName(string raw) => WebPage.NameChecked(NameRules.Check(raw));
+
+        // ---- Name tags (drawn by the page over the game, so they stay sharp) ----
+
+        readonly float[] m_TagData = new float[DefaultMaxPlayers * 4];
+        readonly Dictionary<int, string> m_TagNames = new Dictionary<int, string>();
+        int m_TagsShown;
+
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            int n = 0;
+            if (cam != null && Current == Mode.Online)
+            {
+                foreach (var p in Players)
+                {
+                    if (n >= DefaultMaxPlayers) break;
+                    if (p == null || !p.Shown || p.Object == null) continue;
+                    Vector3 v = cam.WorldToViewportPoint(p.TagPosition);
+                    if (v.z < 0.3f || v.z > 60f || v.x < -0.2f || v.x > 1.2f || v.y < -0.2f || v.y > 1.2f) continue;
+                    int id = (int)p.Object.Id.Raw;
+                    if (!m_TagNames.TryGetValue(id, out var sent) || sent != p.DisplayName)
+                    {
+                        m_TagNames[id] = p.DisplayName;
+                        WebPage.TagName(id, p.DisplayName);
+                    }
+                    m_TagData[n * 4] = id;
+                    m_TagData[n * 4 + 1] = v.x;
+                    m_TagData[n * 4 + 2] = v.y;
+                    m_TagData[n * 4 + 3] = v.z;
+                    n++;
+                }
+            }
+            if (n > 0 || m_TagsShown > 0) WebPage.Tags(m_TagData, n);
+            m_TagsShown = n;
+            if (Current != Mode.Online && m_TagNames.Count > 0) m_TagNames.Clear();
         }
 
         // ---- Switching ----

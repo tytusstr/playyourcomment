@@ -29,16 +29,37 @@ namespace PlayYourComment.Editor
 
         // The stand-in each online player gets (Resources/NetworkPlayer, spawned by Online.cs).
         // Photon finds it by itself (it lists every prefab with a NetworkObject).
+        // Nobody else can take over your character ("Allow State Authority Override" off), and it
+        // goes away when you leave.
         static void MakeNetworkPlayer()
         {
             string path = $"{Resources}/NetworkPlayer.prefab";
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) return;
-            var go = new GameObject("NetworkPlayer");
-            go.AddComponent<Fusion.NetworkObject>();
-            go.AddComponent<NetworkPlayer>();
-            PrefabUtility.SaveAsPrefabAsset(go, path);
-            Object.DestroyImmediate(go);
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+            {
+                var go = new GameObject("NetworkPlayer");
+                go.AddComponent<Fusion.NetworkObject>();
+                go.AddComponent<NetworkPlayer>();
+                PrefabUtility.SaveAsPrefabAsset(go, path);
+                Object.DestroyImmediate(go);
+            }
+            var root = PrefabUtility.LoadPrefabContents(path);
+            var no = root.GetComponent<Fusion.NetworkObject>();
+            var flags = no.Flags;
+            flags &= ~Fusion.NetworkObjectFlags.AllowStateAuthorityOverride;
+            flags &= ~Fusion.NetworkObjectFlags.MasterClientObject;
+            flags |= Fusion.NetworkObjectFlags.DestroyWhenStateAuthorityLeaves;
+            if (flags != no.Flags)
+            {
+                no.Flags = flags;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                Debug.Log("Play Your Comment: NetworkPlayer can't be taken over by other players now.");
+            }
+            Debug.Log("Play Your Comment: NetworkPlayer flags: " + no.Flags);
+            PrefabUtility.UnloadPrefabContents(root);
         }
+
+        [MenuItem("Tools/Play Your Comment/Lock Online Player")]
+        static void LockNetworkPlayer() => MakeNetworkPlayer();
 
         static Material MakeMaterial(string name, Color color, float smoothness, Texture texture)
         {

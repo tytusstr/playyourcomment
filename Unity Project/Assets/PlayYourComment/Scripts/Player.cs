@@ -12,8 +12,8 @@ namespace PlayYourComment
     public class Player : MonoBehaviour
     {
         public const float EyeHeight = 1.62f;
-        const float WalkSpeed = 1.35f; // an ordinary walk (matches the walking animation)
-        const float RunSpeed = 4.5f;   // sprint: Shift, or the phone's sprint button (matches the sprint animation)
+        const float WalkSpeed = 1.6f;  // an ordinary walk (CharacterBody plays the walk recording at this pace)
+        const float RunSpeed = 3.9f;   // sprint: Shift, or the phone's sprint button (the sprint recording, at this pace)
         const float Gravity = 20f;
         const float JumpSpeed = 6.5f; // about a 1 m hop
         // Degrees per pixel of mouse / finger movement.
@@ -89,6 +89,7 @@ namespace PlayYourComment
             player.Character = CharacterBody.RandomCharacter();
             player.m_Body = CharacterBody.Create(go.transform, shadowOnly: true, player.Character);
             player.m_Footsteps = Footsteps.Create(go);
+            if (player.m_Body != null) player.m_Footsteps.FollowFeet(player.m_Body.transform);
             return player;
         }
 

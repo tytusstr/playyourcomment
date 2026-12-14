@@ -8,7 +8,7 @@ namespace PlayYourComment
     /// </summary>
     public class Footsteps : MonoBehaviour
     {
-        const float WalkStride = 0.72f; // metres between steps (a real walking step)
+        const float WalkStride = 0.8f;  // metres between steps (a real walking step)
         const float RunStride = 1.45f;  // (a sprinting step)
         const float Volume = 0.45f;
 
@@ -16,6 +16,37 @@ namespace PlayYourComment
         AudioClip[] m_Clips;
         float m_Travelled;
         int m_Last = -1;
+
+        // Sprinting: a step each time one of your character's feet comes down (so the sound
+        // lands with the animation). Its feet and how high each is (above the character's root).
+        Transform m_Root, m_LeftFoot, m_RightFoot;
+        readonly Foot m_Left = new Foot(), m_Right = new Foot();
+        class Foot { public float low = float.MaxValue, high = float.MinValue; public bool raised; }
+
+        /// <summary>Times the sprinting steps from this character's feet ("Bip01 L Foot" / "Bip01 R Foot").</summary>
+        public void FollowFeet(Transform body)
+        {
+            m_Root = body;
+            foreach (var t in body.GetComponentsInChildren<Transform>())
+            {
+                if (t.name.EndsWith("L Foot")) m_LeftFoot = t;
+                else if (t.name.EndsWith("R Foot")) m_RightFoot = t;
+            }
+        }
+
+        // True when this foot has just come down (it was clearly up, and now it's at the bottom of its swing).
+        bool Landed(Transform foot, Foot f)
+        {
+            float y = m_Root.InverseTransformPoint(foot.position).y;
+            float dt = Time.deltaTime;
+            f.low = Mathf.Min(y, f.low + 0.25f * dt);   // the lowest and highest it's been lately
+            f.high = Mathf.Max(y, f.high - 0.25f * dt);
+            float range = f.high - f.low;
+            if (range < 0.05f) return false;
+            if (y > f.low + 0.45f * range) f.raised = true;
+            else if (f.raised && y < f.low + 0.12f * range) { f.raised = false; return true; }
+            return false;
+        }
 
         public static Footsteps Create(GameObject player)
         {
@@ -30,6 +61,16 @@ namespace PlayYourComment
         /// <summary>Called every frame with how fast you're moving along the ground.</summary>
         public void Step(float speed, bool grounded, float walkSpeed, float runSpeed)
         {
+            // (Always watch the feet, so they're ready the moment a sprint starts.)
+            bool leftDown = m_LeftFoot != null && Landed(m_LeftFoot, m_Left);
+            bool rightDown = m_RightFoot != null && Landed(m_RightFoot, m_Right);
+            bool sprinting = speed > (walkSpeed + runSpeed) / 2f && m_LeftFoot != null && m_RightFoot != null;
+            if (sprinting)
+            {
+                if (grounded && (leftDown || rightDown)) Play(1f);
+                m_Travelled = 0f;
+                return;
+            }
             if (!grounded || speed < 0.2f)
             {
                 // Standing still: the next move starts with a step soon.

@@ -8,7 +8,8 @@ namespace PlayYourComment
     /// <summary>
     /// Phone controls: a joystick that appears wherever your thumb lands on the left half of the
     /// screen, the right half turns finger drags into looking around, and a small button on the
-    /// right jumps, and the one beside it turns sprinting on and off.
+    /// right jumps, and the one above it sprints: tap it, and you sprint while your thumb is on
+    /// the joystick; let go of the joystick and it switches off again.
     /// </summary>
     public class TouchControls : MonoBehaviour
     {
@@ -21,9 +22,25 @@ namespace PlayYourComment
         /// <summary>True while a finger is on the jump button (keeps jumping).</summary>
         public bool JumpHeld => m_JumpFingers > 0;
         int m_JumpFingers;
-        /// <summary>On while the sprint button is switched on: the joystick sprints instead of walking.</summary>
-        public bool Sprinting { get; private set; }
+        /// <summary>True while sprinting: the sprint button was tapped and your thumb is on the joystick.</summary>
+        public bool Sprinting => m_SprintArmed && Joystick != null && Joystick.Held;
+        bool m_SprintArmed, m_SprintStarted;
         Image m_SprintBack;
+
+        void Update()
+        {
+            // Sprinting ends when your thumb leaves the joystick (tap the button again to sprint again).
+            if (!m_SprintArmed) return;
+            if (Joystick.Held) m_SprintStarted = true;
+            else if (m_SprintStarted) SetSprint(false);
+        }
+
+        void SetSprint(bool on)
+        {
+            m_SprintArmed = on;
+            m_SprintStarted = on && Joystick.Held;
+            m_SprintBack.color = new Color(1f, 1f, 1f, on ? 0.5f : 0.22f);
+        }
 
         public static TouchControls Create()
         {
@@ -79,7 +96,7 @@ namespace PlayYourComment
             jumpRect.SetParent(canvasGo.transform, false);
             jumpRect.anchorMin = jumpRect.anchorMax = new Vector2(1f, 0f);
             jumpRect.sizeDelta = new Vector2(150f, 150f);
-            jumpRect.anchoredPosition = new Vector2(-200f, 330f);
+            jumpRect.anchoredPosition = new Vector2(-200f, 400f);
             var jumpBack = jumpGo.AddComponent<Image>();
             jumpBack.sprite = circle;
             jumpBack.color = new Color(1f, 1f, 1f, 0.22f);
@@ -93,13 +110,13 @@ namespace PlayYourComment
             arrowImage.raycastTarget = false;
             jumpGo.AddComponent<JumpButton>().controls = controls;
 
-            // Beside it: sprint, on or off (brighter while on).
+            // Above it: sprint (brighter while waiting for, or on, the joystick).
             var sprintGo = new GameObject("Sprint", typeof(RectTransform));
             var sprintRect = (RectTransform)sprintGo.transform;
             sprintRect.SetParent(canvasGo.transform, false);
             sprintRect.anchorMin = sprintRect.anchorMax = new Vector2(1f, 0f);
             sprintRect.sizeDelta = new Vector2(150f, 150f);
-            sprintRect.anchoredPosition = new Vector2(-385f, 330f);
+            sprintRect.anchoredPosition = new Vector2(-200f, 585f);
             controls.m_SprintBack = sprintGo.AddComponent<Image>();
             controls.m_SprintBack.sprite = circle;
             controls.m_SprintBack.color = new Color(1f, 1f, 1f, 0.22f);
@@ -147,15 +164,11 @@ namespace PlayYourComment
             void OnDisable() => controls.m_JumpFingers = 0;
         }
 
-        /// <summary>Switches sprinting on or off the moment a finger touches it.</summary>
+        /// <summary>Tapped: sprint while your thumb is on the joystick (tapped again: never mind).</summary>
         class SprintButton : MonoBehaviour, IPointerDownHandler
         {
             public TouchControls controls;
-            public void OnPointerDown(PointerEventData e)
-            {
-                controls.Sprinting = !controls.Sprinting;
-                controls.m_SprintBack.color = new Color(1f, 1f, 1f, controls.Sprinting ? 0.5f : 0.22f);
-            }
+            public void OnPointerDown(PointerEventData e) => controls.SetSprint(!controls.m_SprintArmed);
         }
 
         // A little running man (head and stick limbs), white with soft edges, made once.

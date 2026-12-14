@@ -18,6 +18,8 @@ namespace PlayYourComment
         int m_PointerId = int.MinValue;
 
         public Vector2 Value { get; private set; }
+        /// <summary>True while a finger is on the joystick.</summary>
+        public bool Held => m_PointerId != int.MinValue;
 
         void Start()
         {

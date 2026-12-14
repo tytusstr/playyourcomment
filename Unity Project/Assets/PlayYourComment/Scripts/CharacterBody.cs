@@ -17,7 +17,12 @@ namespace PlayYourComment
             "Female_Adult_04", "Female_Adult_08", "Female_Adult_12", "Female_Adult_17",
             "Male_Adult_01", "Male_Adult_04", "Male_Adult_08", "Male_Adult_12",
             "Male_Adult_16", "Male_Adult_17", "Male_Adult_19",
+            "Business_Male_01", // (last: the owner's own, see OwnerSkin)
         };
+        /// <summary>The owner's special character (the suit): never given out at random, and shown only on the proved owner.</summary>
+        public const int OwnerSkin = 11;
+        /// <summary>What anyone else wearing the owner's character is shown as instead.</summary>
+        public const int NotOwnerSkin = 4;
         // The recordings and the speed (m/s) each was recorded moving at, and how fast to play
         // each so the feet keep pace with the ground at that speed.
         static readonly string[] k_Clips = { "idle_neutral_01", "walk_neutral_01", "run_neutral_01", "run_fast_01" };
@@ -28,10 +33,17 @@ namespace PlayYourComment
         static readonly float[] k_TimeScales = { 1f, 1.35f, 1f, 0.85f };
 
         /// <summary>A random character number.</summary>
-        public static int RandomCharacter() => Random.Range(0, Characters.Length);
+        public static int RandomCharacter() => Random.Range(0, OwnerSkin);
 
         /// <summary>Any number made into a real character number (numbers from other players are checked here).</summary>
         public static int Valid(int character) => character >= 0 && character < Characters.Length ? character : 0;
+
+        /// <summary>Valid, and the owner's character only on the owner.</summary>
+        public static int Valid(int character, bool owner)
+        {
+            character = Valid(character);
+            return character == OwnerSkin && !owner ? NotOwnerSkin : character;
+        }
 
         PlayableGraph m_Graph;
         AnimationMixerPlayable m_Mixer;

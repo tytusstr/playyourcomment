@@ -95,10 +95,22 @@ namespace PlayYourComment
 
         void Update()
         {
+            // The owner (signed in with their private link) wears their own special character.
+            if (Online.IAmOwner && Character != CharacterBody.OwnerSkin) Wear(CharacterBody.OwnerSkin);
             if (WebPage.Covered) return; // still on the Enter screen
 
             Look();
             Move();
+        }
+
+        void Wear(int character)
+        {
+            var body = CharacterBody.Create(transform, shadowOnly: true, character);
+            if (body == null) return;
+            if (m_Body != null) Destroy(m_Body.gameObject);
+            m_Body = body;
+            Character = character;
+            m_Footsteps.FollowFeet(m_Body.transform);
         }
 
         void Look()

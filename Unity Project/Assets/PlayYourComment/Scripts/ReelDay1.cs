@@ -55,7 +55,7 @@ namespace PlayYourComment
         {
             // Three different people, at random.
             var pool = new List<int>();
-            for (int i = 0; i < CharacterBody.Characters.Length; i++) pool.Add(i);
+            for (int i = 0; i < CharacterBody.OwnerSkin; i++) pool.Add(i);
             var picked = new List<string>();
             Vector3[] spots = { new Vector3(-1.3f, 0f, 0.4f), new Vector3(1.2f, 0f, 0.9f), new Vector3(0.1f, 0f, -0.9f) };
             float[] facing = { 25f, -40f, 175f };

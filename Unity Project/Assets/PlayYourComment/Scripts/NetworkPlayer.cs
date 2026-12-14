@@ -72,7 +72,7 @@ namespace PlayYourComment
             }
             if (shown >= Online.DefaultMaxPlayers) return;
 
-            m_Body = CharacterBody.Create(transform, shadowOnly: false, CharacterBody.Valid(Character));
+            m_Body = CharacterBody.Create(transform, shadowOnly: false, ShownCharacter());
             transform.SetPositionAndRotation(SafePosition(transform.position), Quaternion.Euler(0f, SafeYaw(), 0f));
             m_Placed = true;
             m_Changes = GetChangeDetector(ChangeDetector.Source.SimulationState);
@@ -87,6 +87,11 @@ namespace PlayYourComment
                 if (me != null && me.IsOldest()) me.StartCoroutine(me.SendChatTo(Object.StateAuthority, Time.realtimeSinceStartup));
             }
         }
+
+        bool ProvedOwner => Online.OwnerActor > 0 && PlayerId == Online.OwnerActor;
+
+        // Their character; the owner's special one only once they're proved to be the owner.
+        int ShownCharacter() => CharacterBody.Valid(Character, ProvedOwner);
 
         // The name to show: theirs if it passes NameRules; the owner's name only once proved.
         void RefreshName()
@@ -228,16 +233,16 @@ namespace PlayYourComment
             foreach (var change in m_Changes.DetectChanges(this))
             {
                 if (change == nameof(Name)) { RefreshName(); nameChanged = true; }
-                if (change == nameof(Character) && CharacterBody.Valid(Character) != m_Body.Character)
-                {
-                    Destroy(m_Body.gameObject);
-                    m_Body = CharacterBody.Create(transform, shadowOnly: false, CharacterBody.Valid(Character));
-                    if (m_Body == null) return;
-                }
             }
 
             if (m_OwnerVersion != Online.OwnerVersion) RefreshName();
-            if (m_Unproved) Online.Instance?.NeedOwnerCheck();
+            if (m_Unproved || (Character == CharacterBody.OwnerSkin && !ProvedOwner)) Online.Instance?.NeedOwnerCheck();
+            if (ShownCharacter() != m_Body.Character) // (a new character, or the owner just proved)
+            {
+                Destroy(m_Body.gameObject);
+                m_Body = CharacterBody.Create(transform, shadowOnly: false, ShownCharacter());
+                if (m_Body == null) return;
+            }
             CheckRename(nameChanged);
 
             // Glide towards where they are (updates arrive many times a second); jump if far behind.

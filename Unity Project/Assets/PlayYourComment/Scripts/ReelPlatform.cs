@@ -76,23 +76,21 @@ namespace PlayYourComment
 
         void Script()
         {
-            m_Maya = AddWalker("maya", 1, new Vector3(-1.6f, 0f, 0.1f), 8f);
-            m_Jay = AddWalker("jaybird", 5, new Vector3(0f, 0f, -0.5f), -6f);
-            m_Leo = AddWalker("leo_07", 8, new Vector3(1.6f, 0f, 0.2f), 12f);
+            m_Maya = AddWalker("Emma", 1, new Vector3(-1.6f, 0f, 0.1f), 8f);
+            m_Jay = AddWalker("Jake", 5, new Vector3(0f, 0f, -0.5f), -6f);
+            m_Leo = AddWalker("Ryan", 8, new Vector3(1.6f, 0f, 0.2f), 12f);
 
-            // They arrive one by one.
-            At(10.9f, () => Arrive(m_Maya));
-            At(12.5f, () => Arrive(m_Jay));
-            At(14.1f, () => Arrive(m_Leo));
+            // They arrive one by one. (No chat at first: just two messages later on.)
+            At(10.9f, () => Arrive(m_Maya, false));
+            At(12.5f, () => Arrive(m_Jay, false));
+            At(14.1f, () => Arrive(m_Leo, false));
 
             // Free to move about.
             At(15.4f, () => m_Maya.wander = true);
             At(15.7f, () => m_Leo.wander = true);
             At(16.0f, () => m_Jay.wander = true);
-            Type(15.0f, m_Maya, "this place is so cool");
             At(17.3f, () => Jump(m_Leo));
-            Say(18.4f, m_Jay, "race u down the stairs");
-            Say(19.2f, m_Leo, "ur on");
+            Type(16.9f, m_Jay, "race u down the stairs");
 
             // The race: down the front stairs and back up again.
             At(19.4f, () => Go(m_Jay, 3.9f, new Vector3(0.5f, 0f, 3.4f), new Vector3(0.5f, 0f, 7.6f)));
@@ -101,15 +99,16 @@ namespace PlayYourComment
             At(22.0f, () => Go(m_Leo, 3.9f, new Vector3(-0.5f, 0f, 3.0f), new Vector3(-0.3f, 0f, 1.5f)));
             At(21.4f, () => Go(m_Maya, 1.6f, new Vector3(-1.0f, 0f, 0.2f)));
             At(23.9f, () => { Face(m_Jay, 200f); Face(m_Leo, 150f); Face(m_Maya, 60f); });
-            Type(21.8f, m_Maya, "jump on 3");
-            Say(23.6f, m_Jay, "3");
+            Say(23.4f, m_Leo, "67");
 
-            // Everyone jumps.
-            At(24.3f, () => { Jump(m_Maya); Jump(m_Jay); Jump(m_Leo); });
-            At(25.15f, () => { Jump(m_Maya); Jump(m_Jay); });
-            At(25.4f, () => Jump(m_Leo));
+            // Everyone hops about, each in their own time.
+            At(24.05f, () => Jump(m_Leo));
+            At(24.5f, () => Jump(m_Maya));
+            At(24.85f, () => Jump(m_Leo));
+            At(25.05f, () => Jump(m_Jay));
+            At(25.6f, () => Jump(m_Maya));
+            At(25.95f, () => Jump(m_Jay));
             At(26.2f, () => { m_Maya.wander = m_Jay.wander = m_Leo.wander = true; });
-            Say(26.9f, m_Leo, "who else is coming??");
         }
 
         // ---------------------------------------------------------------- the camera
@@ -120,14 +119,14 @@ namespace PlayYourComment
             {
                 (0f, 0f, Empty),
                 (4.6f, 1.4f, Rise),
-                (8.2f, 1.2f, CraneOver),
+                (8.0f, 1.0f, SpiralIn),
                 (10.6f, 1.0f, MeetThem),
                 (15.6f, 1.2f, Circle),
                 (19.0f, 1.2f, Race),
                 (23.2f, 1.1f, Hero),
                 (26.4f, 1.4f, PullAway),
             };
-            float[] fovs = { 40f, 46f, 50f, 44f, 48f, 50f, 54f, 50f };
+            float[] fovs = { 62f, 60f, 62f, 56f, 64f, 66f, 68f, 64f }; // (vertical: wide enough to feel made for a phone)
             Pose pose = shots[0].pose(t);
             float fov = fovs[0];
             for (int i = 1; i < shots.Length; i++)
@@ -149,28 +148,28 @@ namespace PlayYourComment
         static Pose Look(Vector3 from, Vector3 at) => new Pose(from, Quaternion.LookRotation(at - from));
         static Vector3 Around(float degrees, float radius) => new Vector3(Mathf.Sin(degrees * Mathf.Deg2Rad), 0f, Mathf.Cos(degrees * Mathf.Deg2Rad)) * radius;
 
-        // Low over the empty floor, drifting toward the middle.
+        // High and far: the empty floor stretching away, slowly turning.
         static Pose Empty(float t)
         {
-            float k = Smooth(Mathf.InverseLerp(0f, 5f, t));
-            var pos = new Vector3(Mathf.Lerp(5f, 3f, k), Mathf.Lerp(0.35f, 1.2f, k), Mathf.Lerp(-34f, -17f, k));
-            return Look(pos, new Vector3(Mathf.Lerp(-2f, 0f, k), Mathf.Lerp(0.3f, 0.6f, k), 0f));
+            float k = Mathf.InverseLerp(0f, 5f, t);
+            Vector3 pos = Around(Mathf.Lerp(180f, 195f, k), 22f) + Vector3.up * 7.5f;
+            return Look(pos, new Vector3(0f, 0.5f, 0f));
         }
 
-        // Circling as the platform comes up out of the ground.
+        // Still far enough to see the whole platform as it comes up out of the ground.
         Pose Rise(float t)
         {
-            float k = Smooth(Mathf.InverseLerp(4.6f, 8.6f, t));
-            Vector3 pos = Around(Mathf.Lerp(190f, 245f, k), Mathf.Lerp(15f, 10f, k)) + Vector3.up * Mathf.Lerp(1.2f, 2.3f, k);
-            return Look(pos, new Vector3(0f, m_Platform.position.y + 0.5f, 0f));
+            float k = Mathf.InverseLerp(4.6f, 8.4f, t);
+            Vector3 pos = Around(Mathf.Lerp(195f, 225f, k), Mathf.Lerp(22f, 18f, Smooth(k))) + Vector3.up * Mathf.Lerp(7.5f, 6.8f, k);
+            return Look(pos, new Vector3(0f, m_Platform.position.y * 0.5f + 0.5f, 0f));
         }
 
-        // Up and over its top, coming round to the front.
-        static Pose CraneOver(float t)
+        // Spinning round it while closing in, ending at the front, just above the top.
+        static Pose SpiralIn(float t)
         {
-            float k = Smooth(Mathf.InverseLerp(7.6f, 11f, t));
-            Vector3 pos = Around(Mathf.Lerp(245f, 360f, k), Mathf.Lerp(10f, 5f, k)) + Vector3.up * Mathf.Lerp(2.3f, 4.6f, k);
-            return Look(pos, new Vector3(0f, 1f, Mathf.Lerp(0f, 0.3f, k)));
+            float k = Smooth(Mathf.InverseLerp(7.5f, 11f, t));
+            Vector3 pos = Around(Mathf.Lerp(225f, 360f, k), Mathf.Lerp(18f, 5.5f, k)) + Vector3.up * Mathf.Lerp(6.8f, 2.7f, k);
+            return Look(pos, new Vector3(0f, Mathf.Lerp(0.5f, 1.7f, k), 0f));
         }
 
         // Sliding along in front of them as each one arrives.
@@ -184,7 +183,7 @@ namespace PlayYourComment
             Vector3 b = i < 2 ? HeadOf(who[i + 1]) : (HeadOf(m_Maya) + HeadOf(m_Leo)) / 2f;
             Vector3 head = Vector3.Lerp(a, b, k);
             float side = Mathf.Lerp(-0.35f, 0.35f, Mathf.InverseLerp(10.6f, 15.2f, t));
-            float back = i < 2 ? 2.6f : Mathf.Lerp(2.6f, 4.6f, k);
+            float back = i < 2 ? 3.2f : Mathf.Lerp(3.2f, 5f, k);
             Vector3 pos = head + new Vector3(side, 0.1f, back);
             return Look(pos, head + new Vector3(0f, 0.55f, 0f)); // (heads low enough to clear the chat)
         }
@@ -211,7 +210,7 @@ namespace PlayYourComment
         {
             float k = Mathf.InverseLerp(23.2f, 26.8f, t);
             Vector3 c = Group();
-            Vector3 pos = c + Around(Mathf.Lerp(-10f, 20f, k), 5.4f) + Vector3.up * 0.45f;
+            Vector3 pos = c + Around(Mathf.Lerp(-10f, 20f, k), 4.6f) + Vector3.up * 0.8f;
             return Look(pos, c + Vector3.up * 1.9f);
         }
 
@@ -230,7 +229,8 @@ namespace PlayYourComment
         {
             Vector3 sum = Vector3.zero;
             foreach (var w in m_Walkers) sum += w.root.position;
-            return sum / m_Walkers.Count;
+            sum /= m_Walkers.Count;
+            return new Vector3(sum.x, BrickPlatform.Top, sum.z); // (level: the camera mustn't hop when they jump)
         }
 
         static float Smooth(float x) => x * x * (3f - 2f * x);
@@ -315,11 +315,11 @@ namespace PlayYourComment
 
         void At(float t, Action act) => m_Events.Add((t, act));
 
-        void Arrive(Walker w)
+        void Arrive(Walker w, bool chat)
         {
             w.shown = true;
             w.root.gameObject.SetActive(true);
-            AddLine(1, w.name, "");
+            if (chat) AddLine(1, w.name, "");
         }
 
         static void Go(Walker w, float speed, params Vector3[] points)
@@ -414,7 +414,7 @@ namespace PlayYourComment
         Font m_Font;
         Sprite m_Round6, m_Round8, m_Round2;
         readonly List<RectTransform> m_Lines = new List<RectTransform>();
-        const float ChatLeft = 14f, ChatTop = 104f, ChatWidth = 300f, ChatFont = 15f, LineGap = 5f;
+        const float ChatLeft = 14f, ChatTop = 14f, ChatWidth = 300f, ChatFont = 15f, LineGap = 5f;
 
         void BuildOverlay()
         {

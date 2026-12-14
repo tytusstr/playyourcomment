@@ -1,4 +1,4 @@
-Player characters (Female_Adult_04, 08, 12, 17; Male_Adult_01, 04, 08, 12, 16, 17, 19) and their
+Player characters (Female_Adult_04, 08, 12, 17; Male_Adult_01, 04, 08, 12, 16, 17, 19; and the owner's Business_Male_01) and their
 animations (m_/f_ idle_neutral_01, walk_neutral_01, run_neutral_01, run_fast_01) from the Microsoft
 Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox (MIT License, see
 LICENSE.md). Textures resized to 1024; on the website, heads at 1024 and the rest at 512.

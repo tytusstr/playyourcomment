@@ -21,6 +21,7 @@ namespace PlayYourComment
         // lands with the animation). Its feet and how high each is (above the character's root).
         Transform m_Root, m_LeftFoot, m_RightFoot;
         readonly Foot m_Left = new Foot(), m_Right = new Foot();
+        bool m_SaidFeet;
         class Foot { public float low = float.MaxValue, high = float.MinValue; public bool raised; }
 
         /// <summary>Times the sprinting steps from this character's feet ("Bip01 L Foot" / "Bip01 R Foot").</summary>
@@ -32,6 +33,7 @@ namespace PlayYourComment
                 if (t.name.EndsWith("L Foot")) m_LeftFoot = t;
                 else if (t.name.EndsWith("R Foot")) m_RightFoot = t;
             }
+            if (m_LeftFoot == null || m_RightFoot == null) Debug.LogWarning("Footsteps: feet not found on " + body.name);
         }
 
         // True when this foot has just come down (it was clearly up, and now it's at the bottom of its swing).
@@ -67,7 +69,7 @@ namespace PlayYourComment
             bool sprinting = speed > (walkSpeed + runSpeed) / 2f && m_LeftFoot != null && m_RightFoot != null;
             if (sprinting)
             {
-                if (grounded && (leftDown || rightDown)) Play(1f);
+                if (grounded && (leftDown || rightDown)) { Play(1f); if (!m_SaidFeet) { m_SaidFeet = true; Debug.Log("Footsteps: sprint steps timed by the feet"); } }
                 m_Travelled = 0f;
                 return;
             }

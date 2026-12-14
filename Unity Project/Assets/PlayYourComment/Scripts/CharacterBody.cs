@@ -23,7 +23,9 @@ namespace PlayYourComment
         static readonly string[] k_Clips = { "idle_neutral_01", "walk_neutral_01", "run_neutral_01", "run_fast_01" };
         // (Walking 1.6 and sprinting 3.9 m/s are exactly these, so each is one recording, not a blend.)
         static readonly float[] k_Speeds = { 0f, 1.6f, 2.9f, 3.9f };
-        static readonly float[] k_TimeScales = { 1f, 1.6f / 1.01f, 1f, 0.85f * 3.9f / 4.5f };
+        // (Played a little slower when walking, a little quicker when sprinting, than the ground
+        // alone would say: it looks more natural at these speeds.)
+        static readonly float[] k_TimeScales = { 1f, 1.35f, 1f, 0.85f };
 
         /// <summary>A random character number.</summary>
         public static int RandomCharacter() => Random.Range(0, Characters.Length);

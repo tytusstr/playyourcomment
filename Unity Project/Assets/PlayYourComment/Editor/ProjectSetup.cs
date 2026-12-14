@@ -88,8 +88,9 @@ namespace PlayYourComment.Editor
             MakeCharacterMaterials();
         }
 
-        // Every character (Resources/Characters/<name>) gets its own Head, Body and Opacity
-        // materials next to its model, from its colour and bump pictures (e.g. f004_body_color).
+        // Every character (Resources/Characters/<name>) gets one material per part next to its
+        // model, from that part's colour and bump pictures: e.g. f004_body_color -> Body,
+        // m250_keffiyeh_color -> Keffiyeh (any extra part a character has gets its own too).
         [MenuItem("Tools/Play Your Comment/Make Character Materials")]
         static void MakeCharacterMaterials()
         {
@@ -104,8 +105,13 @@ namespace PlayYourComment.Editor
                 if (prefix == null) { Debug.LogWarning("No textures found in " + folder); continue; }
                 string tex = $"{folder}/{prefix}_";
                 string rel = folder.Substring(Resources.Length + 1); // e.g. Characters/Female_Adult_04
-                foreach (var (name, part, smoothness) in new[] { ("Body", "body", 0.2f), ("Head", "head", 0.35f), ("Opacity", "opacity", 0f) })
+                foreach (string colorGuid in AssetDatabase.FindAssets("_color t:Texture2D", new[] { folder }))
                 {
+                    string file = System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(colorGuid));
+                    if (!file.StartsWith(prefix + "_") || !file.EndsWith("_color")) continue;
+                    string part = file.Substring(prefix.Length + 1, file.Length - prefix.Length - 1 - "_color".Length);
+                    string name = char.ToUpperInvariant(part[0]) + part.Substring(1);
+                    float smoothness = part == "head" ? 0.35f : part == "opacity" ? 0f : 0.2f;
                     var mat = MakeMaterial($"{rel}/{name}", Color.white, smoothness, AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_color.png"));
                     var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_normal.png");
                     mat.SetTexture("_BumpMap", normal);
@@ -113,7 +119,8 @@ namespace PlayYourComment.Editor
                     bool cutout = part == "opacity"; // eyelashes and hair edges: see-through, both sides
                     mat.SetFloat("_AlphaClip", cutout ? 1f : 0f);
                     mat.SetFloat("_Cutoff", 0.5f);
-                    mat.SetFloat("_Cull", cutout ? 0f : 2f);
+                    bool extra = part != "head" && part != "body" && part != "opacity"; // e.g. a headscarf: seen from both sides
+                    mat.SetFloat("_Cull", cutout || extra ? 0f : 2f);
                     if (cutout) mat.EnableKeyword("_ALPHATEST_ON"); else mat.DisableKeyword("_ALPHATEST_ON");
                     EditorUtility.SetDirty(mat);
                 }

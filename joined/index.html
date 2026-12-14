@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Who joined</title>
+  <style>
+    html, body { margin: 0; background: #0b0b0c; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    main { max-width: 560px; margin: 0 auto; padding: 32px 18px 48px; }
+    h1 { margin: 0 0 20px; font-size: 20px; font-weight: 600; letter-spacing: 0.01em; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.45); padding: 0 0 10px; }
+    td { padding: 11px 0; border-top: 1px solid rgba(255,255,255,0.08); }
+    th.n, td.n { text-align: right; width: 60px; padding-right: 18px; font-variant-numeric: tabular-nums; }
+    th.t, td.t { text-align: right; width: 150px; color: rgba(255,255,255,0.6); font-variant-numeric: tabular-nums; }
+    td.none { color: rgba(255,255,255,0.35); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Who joined</h1>
+    <table><thead><tr><th>Name</th><th class="n">Times</th><th class="t">Last joined</th></tr></thead><tbody id="rows"></tbody></table>
+  </main>
+  <script>
+    // Private: the list is only readable with the key at the end of this page's link (after #),
+    // which never leaves your browser except to sign in. Names are shown as plain text only.
+    var KEY = "AIzaSyAlJN_aOiK7Cqiayasctzl1tl32QxLN54w";
+    var DB = "https://play-your-comment-default-rtdb.firebaseio.com/joins.json";
+    var token = (location.hash.match(/[#&]k=([^&]+)/) || [])[1];
+    var rows = document.getElementById("rows");
+    var when = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    function idToken() {
+      return fetch("https://securetoken.googleapis.com/v1/token?key=" + KEY, {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(decodeURIComponent(token))
+      }).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (d) { return d.id_token; });
+    }
+    function cell(text, cls) { var td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; return td; }
+    function load() {
+      if (!token) return;
+      idToken().then(function (id) { return fetch(DB + "?auth=" + encodeURIComponent(id)); })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (all) {
+          var list = Object.keys(all || {}).map(function (k) { return all[k]; })
+            .filter(function (e) { return e && typeof e.t === "number"; })
+            .sort(function (a, b) { return b.t - a.t; });
+          rows.textContent = "";
+          list.forEach(function (e) {
+            var tr = document.createElement("tr");
+            tr.appendChild(e.name ? cell(String(e.name).slice(0, 16)) : cell("—", "none"));
+            tr.appendChild(cell(String(e.n | 0), "n"));
+            tr.appendChild(cell(when.format(new Date(e.t)), "t"));
+            rows.appendChild(tr);
+          });
+        }).catch(function () {});
+    }
+    load();
+    setInterval(load, 30000);
+  </script>
+</body>
+</html>

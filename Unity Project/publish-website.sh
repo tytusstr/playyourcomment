@@ -12,6 +12,7 @@ rsync -a "$SRC/WebBuild/Build/" "$DST/Build/"
 if [ -d "$SRC/WebBuild/StreamingAssets" ]; then rsync -a --delete "$SRC/WebBuild/StreamingAssets/" "$DST/StreamingAssets/"; fi
 cp "$SRC/WebBuild/index.html" "$DST/index.html"
 mkdir -p "$DST/licenses" && cp "$SRC/WebBuild/licenses/"* "$DST/licenses/"
+if [ -d "$SRC/WebBuild/joined" ]; then mkdir -p "$DST/joined" && cp "$SRC/WebBuild/joined/index.html" "$DST/joined/index.html"; fi
 NEW_INDEX="$(cat "$DST/index.html")"
 for f in "$DST"/Build/*; do
   name="$(basename "$f")"

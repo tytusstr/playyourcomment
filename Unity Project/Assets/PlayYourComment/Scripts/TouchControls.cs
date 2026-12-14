@@ -7,12 +7,17 @@ namespace PlayYourComment
 {
     /// <summary>
     /// Phone controls: a joystick that appears wherever your thumb lands on the left half of the
-    /// screen, and the right half turns finger drags into looking around.
+    /// screen, the right half turns finger drags into looking around, and a small button on the
+    /// right jumps.
     /// </summary>
     public class TouchControls : MonoBehaviour
     {
         public VirtualJoystick Joystick { get; private set; }
         public TouchLookPad LookPad { get; private set; }
+        bool m_Jump;
+
+        /// <summary>True once after the jump button is pressed.</summary>
+        public bool TakeJump() { bool j = m_Jump; m_Jump = false; return j; }
 
         public static TouchControls Create()
         {
@@ -61,6 +66,26 @@ namespace PlayYourComment
             controls.Joystick.baseRect = baseRect;
             controls.Joystick.knob = knob;
             controls.Joystick.radius = 110f;
+
+            // Bottom right: the jump button (on top of the look area, so it takes its own touches).
+            var jumpGo = new GameObject("Jump", typeof(RectTransform));
+            var jumpRect = (RectTransform)jumpGo.transform;
+            jumpRect.SetParent(canvasGo.transform, false);
+            jumpRect.anchorMin = jumpRect.anchorMax = new Vector2(1f, 0f);
+            jumpRect.sizeDelta = new Vector2(150f, 150f);
+            jumpRect.anchoredPosition = new Vector2(-200f, 330f);
+            var jumpBack = jumpGo.AddComponent<Image>();
+            jumpBack.sprite = circle;
+            jumpBack.color = new Color(1f, 1f, 1f, 0.22f);
+            var arrowGo = new GameObject("Arrow", typeof(RectTransform));
+            var arrow = (RectTransform)arrowGo.transform;
+            arrow.SetParent(jumpRect, false);
+            arrow.sizeDelta = new Vector2(70f, 70f);
+            var arrowImage = arrowGo.AddComponent<Image>();
+            arrowImage.sprite = ChevronSprite();
+            arrowImage.color = new Color(1f, 1f, 1f, 0.85f);
+            arrowImage.raycastTarget = false;
+            jumpGo.AddComponent<JumpButton>().controls = controls;
             return controls;
         }
 
@@ -85,6 +110,43 @@ namespace PlayYourComment
             go.AddComponent<EventSystem>();
             var module = go.AddComponent<InputSystemUIInputModule>();
             module.AssignDefaultActions();
+        }
+
+        /// <summary>Presses the jump button the moment a finger touches it.</summary>
+        class JumpButton : MonoBehaviour, IPointerDownHandler
+        {
+            public TouchControls controls;
+            public void OnPointerDown(PointerEventData e) => controls.m_Jump = true;
+        }
+
+        // An upward arrowhead (^), white with soft edges, made once.
+        static Sprite s_Chevron;
+        static Sprite ChevronSprite()
+        {
+            if (s_Chevron != null) return s_Chevron;
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Chevron", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            Vector2 top = new Vector2(n * 0.5f, n * 0.72f), left = new Vector2(n * 0.18f, n * 0.38f), right = new Vector2(n * 0.82f, n * 0.38f);
+            const float half = 6.5f; // half the stroke width
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    float d = Mathf.Min(SegmentDistance(p, left, top), SegmentDistance(p, right, top));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(half - d + 0.5f) * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            s_Chevron = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return s_Chevron;
+        }
+
+        static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * t);
         }
 
         // A smooth white disc (soft edge), made once.

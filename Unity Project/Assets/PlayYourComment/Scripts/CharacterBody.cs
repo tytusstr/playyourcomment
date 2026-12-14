@@ -60,21 +60,34 @@ namespace PlayYourComment
         }
 
         /// <summary>
-        /// Gives each part its own material from the character's folder: head, body, and the
-        /// see-through bits (eyelashes, hair edges), picked by the model's material names.
+        /// Gives each part its own material from the character's folder, picked by the model's
+        /// material names: "m250_keffiyeh" gets Keffiyeh, "f004_head" Head, and so on (head,
+        /// body, the see-through bits like eyelashes, and any extra part such as a headscarf).
         /// </summary>
         public static void ApplyMaterials(GameObject model, string character)
         {
-            var head = Resources.Load<Material>($"Characters/{character}/Head");
-            var body = Resources.Load<Material>($"Characters/{character}/Body");
-            var opacity = Resources.Load<Material>($"Characters/{character}/Opacity");
+            var found = new System.Collections.Generic.Dictionary<string, Material>();
+            Material Load(string part)
+            {
+                if (found.TryGetValue(part, out var m)) return m;
+                m = Resources.Load<Material>($"Characters/{character}/{char.ToUpperInvariant(part[0])}{part.Substring(1)}");
+                found[part] = m;
+                return m;
+            }
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     string name = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
-                    mats[i] = name.Contains("head") ? head : name.Contains("opacity") ? opacity : body;
+                    int cut = name.IndexOf(' '); // "(Instance)" and the like
+                    if (cut >= 0) name = name.Substring(0, cut);
+                    int under = name.IndexOf('_');
+                    string part = under >= 0 && under < name.Length - 1 ? name.Substring(under + 1) : name;
+                    var mat = part.Length > 0 ? Load(part) : null;
+                    if (mat == null) mat = Load(name.Contains("head") ? "head" : name.Contains("opacity") ? "opacity" : "body");
+                    if (mat == null) Debug.LogWarning($"{character}: no material for part '{name}'.");
+                    mats[i] = mat;
                 }
                 r.sharedMaterials = mats;
             }

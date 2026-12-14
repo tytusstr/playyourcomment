@@ -276,9 +276,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/17929038ed8f36798cebb3d16ae0e40a.data.unityweb" : "Build/eed75e7ee16349357335144b2d6973a0.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/3e3b8383a4f1171346ef879472a028ed.data.unityweb" : "Build/b943551dd9ad45ab52bbcf8eddaf801c.data.unityweb",
       frameworkUrl: "Build/4c145536b700c39135b8feb0df740103.framework.js.unityweb",
-      codeUrl: "Build/63cf4565dada1908b38ea9ca6b1436b6.wasm.unityweb",
+      codeUrl: "Build/f89426010951612c6cc7f8af8e10bf41.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -297,6 +297,17 @@
     ["keydown", "keyup", "keypress", "mousedown", "mouseup", "mousemove", "click", "dblclick", "contextmenu",
      "wheel", "touchstart", "touchmove", "touchend", "touchcancel", "pointerdown", "pointerup", "pointermove"].forEach(function (type) {
       window.addEventListener(type, function (e) {
+        // Typing in a name box (here or in Settings) goes only to the box, never to the game,
+        // so the game can't swallow the letters (this runs before any of the game's listeners).
+        if (type.indexOf("key") === 0 && e.target && e.target.matches && e.target.matches("input.name")) {
+          e.stopImmediatePropagation();
+          if (type === "keydown" && e.key === "Enter") {
+            e.preventDefault();
+            if (e.target.id === "nameInput") { if (ready && !entered) enterGame(); }
+            else if (window.saveSettingsName) { window.saveSettingsName(); e.target.blur(); }
+          }
+          return;
+        }
         if (entered && !holding) return; // (after Enter, still blocked until you're connected)
         if (e.target && e.target.closest && e.target.closest("#enter")) return;
         var typing = e.target && e.target.id === "nameInput";
@@ -719,7 +730,7 @@
       nameNote.textContent = name ? "Saved. Others see: " + name : "No name: others won't see a name tag over you."; nameNote.className = "";
     }
     settingsName.addEventListener("change", saveSettingsName);
-    settingsName.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveSettingsName(); settingsName.blur(); } });
+    window.saveSettingsName = saveSettingsName; // (Enter in the box: handled by the key guard at the top)
     settingsName.addEventListener("input", function () { nameNote.textContent = ""; nameNote.className = ""; });
 
     // ---- Name tags over other players (the game says where; names are only ever plain text) ----
@@ -749,6 +760,16 @@
       for (var key in tagEls) if (!seen[key]) { tagEls[key].remove(); delete tagEls[key]; }
     };
 
+    // Who joined (a private list): adds one to your name's count and sets the time to now.
+    // (Not from test copies on this computer.) The database only accepts exactly this.
+    function logJoin(name) {
+      if (window.testRoom || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
+      var key = name ? name.replace(/\./g, ",") : "_";
+      try {
+        fetch(DB_URL + "joins/" + encodeURIComponent(key) + ".json", { method: "PATCH", keepalive: true,
+          body: JSON.stringify({ name: name, n: { ".sv": { increment: 1 } }, t: { ".sv": "timestamp" } }) }).catch(function () {});
+      } catch (e) {}
+    }
     function enterGame() {
       if (!ready || entered) return;
       var raw = nameInput.value.trim();
@@ -756,6 +777,7 @@
       if (name === null) { setTimeout(enterGame, 200); return; } // (the game is still starting up)
       if (raw && name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
       keepName(name);
+      logJoin(name);
       nameError.textContent = "";
       if (document.activeElement === nameInput) nameInput.blur();
       entered = true;
@@ -771,7 +793,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/f066aba27391e0ec88acbefd6b94192b.loader.js";
+    script.src = "Build/9f25014f24499da351c9406d3c608d8d.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

@@ -15,6 +15,7 @@ namespace PlayYourComment
         const float WalkSpeed = 2.4f;
         const float RunSpeed = 6.5f;
         const float Gravity = 20f;
+        const float JumpSpeed = 6.5f; // about a 1 m hop
         // Degrees per pixel of mouse / finger movement.
         const float MouseLook = 0.12f;
         const float TouchLook = 0.22f;
@@ -32,6 +33,10 @@ namespace PlayYourComment
         /// <summary>Which of the characters you are (CharacterBody.Characters): picked at random each visit, shared online.</summary>
         public int Character { get; private set; }
         float m_Sensitivity = 1f;
+        bool m_JumpAsked;
+
+        /// <summary>Jump (the phone's jump button calls this; on computer it's Space).</summary>
+        public void Jump() => m_JumpAsked = true;
 
         /// <summary>
         /// Puts you back at the start: the middle of the world, facing ahead. Used whenever you
@@ -133,9 +138,11 @@ namespace PlayYourComment
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) input.x += 1f;
                 if (k.aKey.isPressed || k.leftArrowKey.isPressed) input.x -= 1f;
                 run = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed;
+                if (k.spaceKey.wasPressedThisFrame) m_JumpAsked = true;
                 input = Vector2.ClampMagnitude(input, 1f);
             }
 
+            if (touch != null && touch.TakeJump()) m_JumpAsked = true;
             float speed = run ? RunSpeed : WalkSpeed;
             if (touch != null && touch.Joystick != null && touch.Joystick.Value.sqrMagnitude > 0.0001f)
             {
@@ -147,7 +154,10 @@ namespace PlayYourComment
             }
 
             Vector3 move = (transform.forward * input.y + transform.right * input.x) * speed;
-            m_FallSpeed = m_Controller.isGrounded ? 1f : m_FallSpeed + Gravity * Time.deltaTime;
+            bool grounded = m_Controller.isGrounded;
+            if (m_JumpAsked && grounded) { m_FallSpeed = -JumpSpeed; grounded = false; }
+            m_JumpAsked = false;
+            m_FallSpeed = grounded ? 1f : m_FallSpeed + Gravity * Time.deltaTime;
             move.y = -m_FallSpeed;
             m_Controller.Move(move * Time.deltaTime);
 

@@ -27,8 +27,25 @@ namespace PlayYourComment
         bool m_SprintArmed, m_SprintStarted;
         Image m_SprintBack;
 
+        // Where the buttons sit (heights from the bottom). The joystick's bottom is level with the
+        // jump button's bottom; held sideways everything sits a little lower (the screen is short).
+        RectTransform m_JumpRect, m_SprintRect;
+        bool? m_Sideways;
+
+        void Layout()
+        {
+            bool sideways = Screen.width > Screen.height;
+            if (m_Sideways == sideways) return;
+            m_Sideways = sideways;
+            float jump = sideways ? 300f : 400f;                    // jump button's centre (150 tall)
+            m_JumpRect.anchoredPosition = new Vector2(-200f, jump);
+            m_SprintRect.anchoredPosition = new Vector2(-200f, jump + 185f);
+            Joystick.SetRest(new Vector2(240f, jump - 75f + 130f));  // joystick 260 tall: same bottom as jump
+        }
+
         void Update()
         {
+            Layout();
             // Sprinting ends when your thumb leaves the joystick (tap the button again to sprint again).
             if (!m_SprintArmed) return;
             if (Joystick.Held) m_SprintStarted = true;
@@ -70,7 +87,7 @@ namespace PlayYourComment
             baseRect.SetParent(zone, false);
             baseRect.anchorMin = baseRect.anchorMax = Vector2.zero;
             baseRect.sizeDelta = new Vector2(260f, 260f);
-            baseRect.anchoredPosition = new Vector2(240f, 640f); // its bottom level with the sprint button's (585 - 75 = 640 - 130)
+            baseRect.anchoredPosition = new Vector2(240f, 455f); // (placed by Layout)
             var ring = baseGo.AddComponent<Image>();
             ring.sprite = circle;
             ring.color = new Color(1f, 1f, 1f, 0.22f);
@@ -96,7 +113,7 @@ namespace PlayYourComment
             jumpRect.SetParent(canvasGo.transform, false);
             jumpRect.anchorMin = jumpRect.anchorMax = new Vector2(1f, 0f);
             jumpRect.sizeDelta = new Vector2(150f, 150f);
-            jumpRect.anchoredPosition = new Vector2(-200f, 400f);
+            controls.m_JumpRect = jumpRect;
             var jumpBack = jumpGo.AddComponent<Image>();
             jumpBack.sprite = circle;
             jumpBack.color = new Color(1f, 1f, 1f, 0.22f);
@@ -116,7 +133,7 @@ namespace PlayYourComment
             sprintRect.SetParent(canvasGo.transform, false);
             sprintRect.anchorMin = sprintRect.anchorMax = new Vector2(1f, 0f);
             sprintRect.sizeDelta = new Vector2(150f, 150f);
-            sprintRect.anchoredPosition = new Vector2(-200f, 585f);
+            controls.m_SprintRect = sprintRect;
             controls.m_SprintBack = sprintGo.AddComponent<Image>();
             controls.m_SprintBack.sprite = circle;
             controls.m_SprintBack.color = new Color(1f, 1f, 1f, 0.22f);

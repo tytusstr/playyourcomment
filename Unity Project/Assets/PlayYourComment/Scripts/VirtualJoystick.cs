@@ -24,11 +24,18 @@ namespace PlayYourComment
         void Start()
         {
             m_Zone = (RectTransform)transform;
-            m_RestPosition = baseRect.anchoredPosition;
+            if (m_RestPosition == Vector2.zero) m_RestPosition = baseRect.anchoredPosition;
             SetAlpha(RestAlpha);
         }
 
         void OnDisable() => Release();
+
+        /// <summary>Moves where it rests when not being touched.</summary>
+        public void SetRest(Vector2 position)
+        {
+            m_RestPosition = position;
+            if (!Held && baseRect != null) baseRect.anchoredPosition = position;
+        }
 
         public void OnPointerDown(PointerEventData eventData)
         {

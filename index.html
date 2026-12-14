@@ -96,9 +96,9 @@
       font: inherit; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
     #settingsTabs button[aria-selected="true"] { background: rgba(255,255,255,0.16); color: #fff; }
     #settingsTabs button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
-    #settingsPanel.character { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    #settingsPanel.character #settingsTabs { background: rgba(20,20,22,0.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-    #settingsPanel.character #charLabel, #settingsPanel.character #charHint { text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
+    /* (On Character the game draws this panel's dark background itself, right under the
+       character, so the character sits on top of it: the page's own is left out there.) */
+    #settingsPanel.character { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
     #charLabel .crown { width: 1.25em; height: 1.25em; }
     #characterPage { display: none; }
     #settingsPanel.character #characterPage { display: block; }
@@ -366,9 +366,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/1c5982c50d660d5a466fe02c8af4f95f.data.unityweb" : "Build/52c8c38a090ecf6266e9a77d175235d8.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/4cb220a30a473d969d7d64e532c2f3b2.data.unityweb" : "Build/ace46901c12041d57386d8cf9d3517e8.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/4a2d95ef466078c6dcd312d8c661f56b.wasm.unityweb",
+      codeUrl: "Build/ece76f523aba69714fda6cc61ebe0c01.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -486,9 +486,10 @@
     function placePreview() {
       if (!window.unityGame) return;
       if (!(settingsOpen && characterTab)) { try { window.unityGame.SendMessage("Player", "PreviewHide"); } catch (e) {} return; }
-      var r = charStage.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      var r = charStage.getBoundingClientRect(), p = settingsPanel.getBoundingClientRect(), c = canvas.getBoundingClientRect();
       if (!c.width || !c.height) return;
-      var rect = [(r.left - c.left) / c.width, (r.top - c.top) / c.height, r.width / c.width, r.height / c.height].map(function (v) { return v.toFixed(4); }).join(",");
+      function fractions(b) { return [(b.left - c.left) / c.width, (b.top - c.top) / c.height, b.width / c.width, b.height / c.height]; }
+      var rect = fractions(r).concat(fractions(p)).map(function (v) { return v.toFixed(4); }).concat([c.width.toFixed(1)]).join(",");
       try { window.unityGame.SendMessage("Player", "PreviewShow", rect); } catch (e) {}
     }
     window.addEventListener("resize", function () { if (settingsOpen && characterTab) setTimeout(placePreview, 50); });
@@ -1177,7 +1178,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/ef17537e5629bf9e31668ef30b0087d7.loader.js";
+    script.src = "Build/b655123b98a6d14101c4526da3cf597f.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

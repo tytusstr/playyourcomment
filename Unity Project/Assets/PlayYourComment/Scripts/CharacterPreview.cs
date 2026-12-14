@@ -6,7 +6,9 @@ namespace PlayYourComment
     /// <summary>
     /// The character shown in Settings' Character tab: your character standing on its own, far
     /// above the world, filmed by its own camera into a picture that's drawn over the game exactly
-    /// where the page's (see-through) stage is. Drag on the stage to turn it around.
+    /// where the page's stage is. The game also draws that tab's dark panel (the page leaves it
+    /// see-through there), so the character sits on top of the panel, not under its tint.
+    /// Drag on the stage to turn it around.
     /// </summary>
     public class CharacterPreview : MonoBehaviour
     {
@@ -19,23 +21,39 @@ namespace PlayYourComment
         RenderTexture m_Texture;
         RawImage m_Image;
         RectTransform m_ImageRect;
+        RawImage m_Panel;
+        RectTransform m_PanelRect;
+        Texture2D m_PanelTexture;
+        // The page's Settings panel: rgba(20,20,22,0.78), a faint white edge, 12 px round corners.
+        static readonly Color32 k_PanelColor = new Color32(14, 14, 16, 236); // (darker than the page's numbers: the game blends differently)
+        static readonly Color32 k_EdgeColor = new Color32(255, 255, 255, 26);
+        const float CornerCss = 12f;
         Transform m_Root;
         CharacterBody m_Body;
         float m_Yaw = StartYaw;
 
         public bool Shown { get; private set; }
 
-        /// <summary>Shows character "character" in "rect": the stage's "x,y,w,h" as fractions of the game's view, from the top left.</summary>
-        public void Show(int character, string rect)
+        /// <summary>
+        /// Shows character "character". "places": the stage's "x,y,w,h" and the panel's "x,y,w,h"
+        /// as fractions of the game's view from the top left, then the view's width in page pixels.
+        /// </summary>
+        public void Show(int character, string places)
         {
-            if (!TryRect(rect, out Rect r)) return;
+            if (!TryNumbers(places, 9, out float[] v)) return;
+            var r = new Rect(v[0], v[1], v[2], v[3]);
+            var panel = new Rect(v[4], v[5], v[6], v[7]);
+            if (r.width < 0.01f || r.height < 0.01f) return;
             if (m_Camera == null) Build();
             if (!Shown) m_Yaw = StartYaw;
             Shown = true;
             m_Image.gameObject.SetActive(true);
+            m_Panel.gameObject.SetActive(true);
             m_Camera.enabled = true;
-            m_ImageRect.anchorMin = new Vector2(r.x, 1f - r.y - r.height);
-            m_ImageRect.anchorMax = new Vector2(r.x + r.width, 1f - r.y);
+            Place(m_ImageRect, r);
+            Place(m_PanelRect, panel);
+            DrawPanel(Mathf.RoundToInt(Screen.width * panel.width), Mathf.RoundToInt(Screen.height * panel.height),
+                CornerCss * Screen.width / Mathf.Max(v[8], 1f));
             Size(Mathf.RoundToInt(Screen.width * r.width), Mathf.RoundToInt(Screen.height * r.height));
             Wear(character);
         }
@@ -46,6 +64,7 @@ namespace PlayYourComment
             if (m_Camera == null) return;
             m_Camera.enabled = false;
             m_Image.gameObject.SetActive(false);
+            m_Panel.gameObject.SetActive(false);
             if (m_Body != null) { Destroy(m_Body.gameObject); m_Body = null; }
         }
 
@@ -69,16 +88,54 @@ namespace PlayYourComment
             m_Root.rotation = Quaternion.Euler(0f, m_Yaw, 0f);
         }
 
-        static bool TryRect(string text, out Rect rect)
+        static bool TryNumbers(string text, int count, out float[] v)
         {
-            rect = default;
+            v = new float[count];
             var p = (text ?? "").Split(',');
-            if (p.Length != 4) return false;
-            var v = new float[4];
-            for (int i = 0; i < 4; i++)
+            if (p.Length != count) return false;
+            for (int i = 0; i < count; i++)
+            {
                 if (!float.TryParse(p[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v[i])) return false;
-            rect = new Rect(Mathf.Clamp01(v[0]), Mathf.Clamp01(v[1]), Mathf.Clamp01(v[2]), Mathf.Clamp01(v[3]));
-            return rect.width > 0.01f && rect.height > 0.01f;
+                if (!float.IsFinite(v[i])) return false;
+                if (i < 8) v[i] = Mathf.Clamp01(v[i]);
+            }
+            return true;
+        }
+
+        static void Place(RectTransform t, Rect r)
+        {
+            t.anchorMin = new Vector2(r.x, 1f - r.y - r.height);
+            t.anchorMax = new Vector2(r.x + r.width, 1f - r.y);
+            t.offsetMin = t.offsetMax = Vector2.zero;
+        }
+
+        // The panel's picture: dark, see-through a little, round corners, a faint edge.
+        void DrawPanel(int width, int height, float radius)
+        {
+            width = Mathf.Clamp(width, 8, 2048);
+            height = Mathf.Clamp(height, 8, 2048);
+            if (m_PanelTexture != null && m_PanelTexture.width == width && m_PanelTexture.height == height) return;
+            if (m_PanelTexture != null) Destroy(m_PanelTexture);
+            m_PanelTexture = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = "Settings Panel", wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[width * height];
+            radius = Mathf.Clamp(radius, 1f, Mathf.Min(width, height) * 0.5f);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    // Distance inside the rounded edge (negative outside).
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float cx = Mathf.Clamp(px, radius, width - radius), cy = Mathf.Clamp(py, radius, height - radius);
+                    float inside = radius - Vector2.Distance(new Vector2(px, py), new Vector2(cx, cy));
+                    if (px > radius && px < width - radius || py > radius && py < height - radius)
+                        inside = Mathf.Min(Mathf.Min(px, width - px), Mathf.Min(py, height - py));
+                    float cover = Mathf.Clamp01(inside + 0.5f);
+                    Color32 c = inside < 1.5f ? k_EdgeColor.Over(k_PanelColor) : k_PanelColor;
+                    c.a = (byte)(c.a * cover);
+                    pixels[y * width + x] = c;
+                }
+            m_PanelTexture.SetPixels32(pixels);
+            m_PanelTexture.Apply(false, true);
+            m_Panel.texture = m_PanelTexture;
         }
 
         void Build()
@@ -111,6 +168,11 @@ namespace PlayYourComment
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 50;
+            var panelGo = new GameObject("Panel", typeof(RectTransform));
+            panelGo.transform.SetParent(canvasGo.transform, false);
+            m_Panel = panelGo.AddComponent<RawImage>();
+            m_Panel.raycastTarget = false;
+            m_PanelRect = (RectTransform)panelGo.transform;
             var imageGo = new GameObject("Preview", typeof(RectTransform));
             imageGo.transform.SetParent(canvasGo.transform, false);
             m_Image = imageGo.AddComponent<RawImage>();
@@ -136,7 +198,20 @@ namespace PlayYourComment
 
         void OnDestroy()
         {
+            if (m_PanelTexture != null) Destroy(m_PanelTexture);
             if (m_Texture != null) { m_Texture.Release(); Destroy(m_Texture); }
+        }
+    }
+
+    static class Color32Over
+    {
+        /// <summary>"top" laid over "under".</summary>
+        public static Color32 Over(this Color32 top, Color32 under)
+        {
+            float a = top.a / 255f, b = under.a / 255f, outA = a + b * (1f - a);
+            if (outA <= 0f) return default;
+            byte Mix(byte t, byte u) => (byte)Mathf.RoundToInt((t * a + u * b * (1f - a)) / outA);
+            return new Color32(Mix(top.r, under.r), Mix(top.g, under.g), Mix(top.b, under.b), (byte)Mathf.RoundToInt(outA * 255f));
         }
     }
 }

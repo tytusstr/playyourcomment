@@ -8,8 +8,8 @@ namespace PlayYourComment
     /// </summary>
     public class Footsteps : MonoBehaviour
     {
-        const float WalkStride = 0.75f; // metres between steps
-        const float RunStride = 1.15f;
+        const float WalkStride = 1.5f; // metres between steps
+        const float RunStride = 2.3f;
         const float Volume = 0.45f;
 
         AudioSource m_Source;
@@ -36,7 +36,7 @@ namespace PlayYourComment
                 m_Travelled = Mathf.Min(m_Travelled, WalkStride * 0.6f);
                 return;
             }
-            float stride = Mathf.Lerp(WalkStride, RunStride, Mathf.InverseLerp(2.8f, runSpeed, speed));
+            float stride = Mathf.Lerp(WalkStride, RunStride, Mathf.InverseLerp(2.4f, runSpeed, speed));
             m_Travelled += speed * Time.deltaTime;
             if (m_Travelled < stride) return;
             m_Travelled -= stride;

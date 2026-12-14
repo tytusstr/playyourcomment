@@ -12,7 +12,7 @@ namespace PlayYourComment
     public class Player : MonoBehaviour
     {
         public const float EyeHeight = 1.62f;
-        const float WalkSpeed = 2.8f;
+        const float WalkSpeed = 2.4f;
         const float RunSpeed = 6.5f;
         const float Gravity = 20f;
         // Degrees per pixel of mouse / finger movement.

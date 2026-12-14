@@ -1,0 +1,129 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace PlayYourComment
+{
+    /// <summary>
+    /// First-person walking. Computer: W A S D or the arrow keys, Shift to run, mouse to look
+    /// (click the game to capture the mouse). Phone: joystick on the left, drag on the right to look.
+    /// Always starts in the middle of the world.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class Player : MonoBehaviour
+    {
+        public const float EyeHeight = 1.62f;
+        const float WalkSpeed = 3.2f;
+        const float RunSpeed = 6.5f;
+        const float Gravity = 20f;
+        // Degrees per pixel of mouse / finger movement.
+        const float MouseLook = 0.12f;
+        const float TouchLook = 0.22f;
+
+        public Camera Camera { get; private set; }
+        public TouchControls touch;
+
+        CharacterController m_Controller;
+        CharacterBody m_Body;
+        float m_Yaw, m_Pitch, m_FallSpeed;
+
+        public static Player Create(Material characterMaterial)
+        {
+            var go = new GameObject("Player");
+            go.transform.position = Vector3.zero; // the middle of the world
+            var controller = go.AddComponent<CharacterController>();
+            controller.height = 1.8f;
+            controller.radius = 0.3f;
+            controller.center = new Vector3(0f, 0.9f, 0f);
+            controller.skinWidth = 0.03f;
+            controller.stepOffset = 0.35f;
+            var player = go.AddComponent<Player>();
+            player.m_Controller = controller;
+
+            var cam = new GameObject("Camera");
+            cam.tag = "MainCamera";
+            cam.transform.SetParent(go.transform, false);
+            cam.transform.localPosition = new Vector3(0f, EyeHeight, 0f);
+            player.Camera = cam.AddComponent<Camera>();
+            player.Camera.fieldOfView = 70f;
+            player.Camera.nearClipPlane = 0.05f;
+            player.Camera.farClipPlane = 450f;
+            player.Camera.clearFlags = CameraClearFlags.SolidColor;
+            player.Camera.backgroundColor = RenderSettings.fogColor;
+            cam.AddComponent<AudioListener>();
+
+            // Your own body: you see its shadow (the camera sits inside its head).
+            player.m_Body = CharacterBody.Create(go.transform, characterMaterial, shadowOnly: true);
+            return player;
+        }
+
+        void Update()
+        {
+            if (WebPage.Covered) return; // still on the Enter screen
+
+            Look();
+            Move();
+        }
+
+        void Look()
+        {
+            Vector2 turn = Vector2.zero;
+            var mouse = Mouse.current;
+            if (mouse != null && MouseCaptured())
+                turn += mouse.delta.ReadValue() * MouseLook;
+            if (touch != null && touch.LookPad != null)
+                turn += touch.LookPad.ConsumeDelta() * TouchLook;
+
+            m_Yaw += turn.x;
+            m_Pitch = Mathf.Clamp(m_Pitch - turn.y, -85f, 85f);
+            transform.rotation = Quaternion.Euler(0f, m_Yaw, 0f);
+            Camera.transform.localRotation = Quaternion.Euler(m_Pitch, 0f, 0f);
+        }
+
+        // In the browser the page captures the mouse when you click the game (index.html).
+        // In the Unity editor: click to capture, Escape to let go.
+        bool MouseCaptured()
+        {
+            if (WebPage.InBrowser) return WebPage.PointerLocked;
+            var mouse = Mouse.current;
+            var keyboard = Keyboard.current;
+            if (mouse == null) return false;
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            else if (mouse.leftButton.wasPressedThisFrame && (touch == null || !touch.isActiveAndEnabled)) Cursor.lockState = CursorLockMode.Locked;
+            return Cursor.lockState == CursorLockMode.Locked;
+        }
+
+        void Move()
+        {
+            Vector2 input = Vector2.zero;
+            bool run = false;
+            var k = Keyboard.current;
+            if (k != null)
+            {
+                if (k.wKey.isPressed || k.upArrowKey.isPressed) input.y += 1f;
+                if (k.sKey.isPressed || k.downArrowKey.isPressed) input.y -= 1f;
+                if (k.dKey.isPressed || k.rightArrowKey.isPressed) input.x += 1f;
+                if (k.aKey.isPressed || k.leftArrowKey.isPressed) input.x -= 1f;
+                run = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed;
+                input = Vector2.ClampMagnitude(input, 1f);
+            }
+
+            float speed = run ? RunSpeed : WalkSpeed;
+            if (touch != null && touch.Joystick != null && touch.Joystick.Value.sqrMagnitude > 0.0001f)
+            {
+                // Phone: push the stick a little to walk slowly, all the way out to run.
+                Vector2 stick = touch.Joystick.Value;
+                input = stick.normalized;
+                float push = stick.magnitude;
+                speed = push > 0.9f ? RunSpeed : WalkSpeed * Mathf.Clamp01(push / 0.9f);
+            }
+
+            Vector3 move = (transform.forward * input.y + transform.right * input.x) * speed;
+            m_FallSpeed = m_Controller.isGrounded ? 1f : m_FallSpeed + Gravity * Time.deltaTime;
+            move.y = -m_FallSpeed;
+            m_Controller.Move(move * Time.deltaTime);
+
+            Vector3 v = m_Controller.velocity;
+            if (m_Body != null) m_Body.SetSpeed(new Vector2(v.x, v.z).magnitude);
+        }
+    }
+}

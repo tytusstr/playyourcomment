@@ -1,0 +1,34 @@
+using System.Collections;
+using UnityEngine;
+
+namespace PlayYourComment
+{
+    /// <summary>
+    /// Starts the world: the endless floor, you in the middle of it, and on phones the touch
+    /// controls. (The scene holds only this, the sun and the fog; see Editor/ProjectSetup.cs.)
+    /// </summary>
+    public class Game : MonoBehaviour
+    {
+        void Awake()
+        {
+            bool phone = WebPage.IsMobile;
+            // Quality levels (Project Settings > Quality): 0 = Mobile, 1 = PC.
+            QualitySettings.SetQualityLevel(phone ? 0 : 1, true);
+
+            var floor = EndlessFloor.Create(Resources.Load<Material>("FloorMaterial"));
+            var player = Player.Create(Resources.Load<Material>("CharacterMaterial"));
+            floor.follow = player.transform;
+
+            if (phone) player.touch = TouchControls.Create();
+
+            StartCoroutine(TellPageWhenDrawn());
+        }
+
+        // The page swaps its loading bar for Enter once the first picture is on screen.
+        static IEnumerator TellPageWhenDrawn()
+        {
+            yield return new WaitForEndOfFrame();
+            WebPage.Ready();
+        }
+    }
+}

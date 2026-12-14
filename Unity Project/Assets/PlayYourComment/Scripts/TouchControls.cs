@@ -70,7 +70,7 @@ namespace PlayYourComment
             baseRect.SetParent(zone, false);
             baseRect.anchorMin = baseRect.anchorMax = Vector2.zero;
             baseRect.sizeDelta = new Vector2(260f, 260f);
-            baseRect.anchoredPosition = new Vector2(240f, 330f);
+            baseRect.anchoredPosition = new Vector2(240f, 640f); // its bottom level with the sprint button's (585 - 75 = 640 - 130)
             var ring = baseGo.AddComponent<Image>();
             ring.sprite = circle;
             ring.color = new Color(1f, 1f, 1f, 0.22f);

@@ -332,9 +332,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/4b15eae29a25270b90005347038bf43d.data.unityweb" : "Build/386e4f858cfde292ce6047a3f340caf9.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/f7438bba38035b0b749b09784a989901.data.unityweb" : "Build/ac68b6889614028b62ac75dacf4ab0ee.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/95694ffe36f667d21274ad3168c96945.wasm.unityweb",
+      codeUrl: "Build/4811a777304c965b9109bd828128e346.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -859,10 +859,11 @@
     }
     chatOnBtn.addEventListener("click", function () { setChatOn(true); });
     chatOffBtn.addEventListener("click", function () { setChatOn(false); });
-    // When it was said: [just now], [5m ago], [1h 23m ago], [2d 3h ago].
+    // When it was said, from a minute on: [5m ago], [1h 23m ago], [2d 3h ago].
     function ago(line) {
       var m = Math.floor((Date.now() - line.t) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
-      return "  [" + (m < 1 ? "just now" : h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
+      if (m < 1) return "";
+      return "  [" + (h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
     }
     function who(name, crown) {
       var span = document.createElement("span");

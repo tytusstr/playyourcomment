@@ -867,10 +867,11 @@
     }
     chatOnBtn.addEventListener("click", function () { setChatOn(true); });
     chatOffBtn.addEventListener("click", function () { setChatOn(false); });
-    // When it was said: [just now], [5m ago], [1h 23m ago], [2d 3h ago].
+    // When it was said, from a minute on: [5m ago], [1h 23m ago], [2d 3h ago].
     function ago(line) {
       var m = Math.floor((Date.now() - line.t) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
-      return "  [" + (m < 1 ? "just now" : h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
+      if (m < 1) return "";
+      return "  [" + (h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
     }
     function who(name, crown) {
       var span = document.createElement("span");

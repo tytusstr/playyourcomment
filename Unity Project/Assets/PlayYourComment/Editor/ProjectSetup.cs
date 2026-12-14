@@ -55,8 +55,13 @@ namespace PlayYourComment.Editor
 
         static void MakeScene()
         {
+            // Updates the scene in place (rebuilding the file each time made Unity ask to reload it).
             EditorSceneManager.SaveOpenScenes();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            bool exists = System.IO.File.Exists(ScenePath);
+            var scene = exists
+                ? EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single)
+                : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            foreach (var root in scene.GetRootGameObjects()) Object.DestroyImmediate(root);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;

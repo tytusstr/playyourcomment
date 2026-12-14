@@ -21,6 +21,12 @@ namespace PlayYourComment.Editor
         [MenuItem("Tools/Play Your Comment/Build Website")]
         public static void Build()
         {
+            // Never start while Unity is still compiling or importing (the build would break).
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                Debug.LogError("Website build: Unity is still busy compiling or importing; try again in a moment.");
+                return;
+            }
             ProjectSetup.SetUp();
 
             if (Directory.Exists(OutputFolder)) Directory.Delete(OutputFolder, true);

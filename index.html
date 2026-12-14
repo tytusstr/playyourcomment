@@ -43,11 +43,54 @@
     #loading.ready #bar { opacity: 0; pointer-events: none; }
     #loading.ready #title { opacity: 1; }
     #loading.ready #enter { opacity: 1; pointer-events: auto; transform: none; }
+    /* Settings: a small button in the top right corner and a plain panel under it. */
+    #settingsButton { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 5;
+      width: 40px; height: 40px; display: none; place-items: center; padding: 0; cursor: pointer; outline: none;
+      background: rgba(20,20,22,0.42); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; color: rgba(255,255,255,0.92);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-tap-highlight-color: transparent; transition: background-color 0.15s ease; }
+    #settingsButton.shown { display: grid; }
+    #settingsButton:hover, #settingsButton[aria-expanded="true"] { background: rgba(20,20,22,0.62); }
+    #settingsButton:focus-visible { border-color: rgba(255,255,255,0.6); }
+    #settingsPanel { position: fixed; top: calc(max(14px, env(safe-area-inset-top)) + 48px); right: max(14px, env(safe-area-inset-right)); z-index: 5;
+      width: 260px; box-sizing: border-box; padding: 16px 16px 12px; display: none;
+      background: rgba(20,20,22,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #fff;
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
+      font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+    #settingsPanel.open { display: block; }
+    #settingsPanel h2 { margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+    .setting { margin-bottom: 14px; }
+    .setting .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .setting label { color: rgba(255,255,255,0.72); }
+    .setting output { font-variant-numeric: tabular-nums; color: #fff; }
+    .setting input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+    .setting input[type=range]::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.22); }
+    .setting input[type=range]::-moz-range-track { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.22); }
+    .setting input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: #fff; border: none; }
+    .setting input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: none; }
+    .setting input[type=range]:focus-visible { outline: none; }
+    .setting input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(255,255,255,0.3); }
+    #settingsReset { display: block; margin: 2px 0 0 auto; padding: 4px 0; background: none; border: none; cursor: pointer;
+      font: inherit; font-size: 12px; color: rgba(255,255,255,0.5); }
+    #settingsReset:hover { color: rgba(255,255,255,0.85); }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><button id="enter" type="button">Enter</button></div></div>
+  <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>
+      <g stroke-width="2.6"><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.35 5.35l1.85 1.85M16.8 16.8l1.85 1.85M5.35 18.65l1.85-1.85M16.8 7.2l1.85-1.85"/></g>
+    </svg>
+  </button>
+  <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
+    <h2>Settings</h2>
+    <div class="setting"><div class="row"><label for="fov">Field of view</label><output id="fovValue" for="fov"></output></div>
+      <input id="fov" type="range" min="50" max="110" step="1"></div>
+    <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
+      <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
+    <button id="settingsReset" type="button">Reset to defaults</button>
+  </div>
   <script>
     // Phones (Safari) can refuse to restart sound when you come back to the page; that's not
     // fatal, so try again on the next touch instead of stopping the game.
@@ -121,9 +164,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/40fd254788096f12d9a6601b0756de32.data.unityweb" : "Build/e97badb16f990982019ec9e7dc4069d0.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/38d5899eda1902a5da23d7c9cb8eb76e.data.unityweb" : "Build/648cd4e77597af923954b224ff47e2cf.data.unityweb",
       frameworkUrl: "Build/298848a9d3cb1a8ee055519995d551e4.framework.js.unityweb",
-      codeUrl: "Build/33480b7439b174e2c532be202e5a523a.wasm.unityweb",
+      codeUrl: "Build/cb37192cfcd0c28a0ee6ebc43d1087a3.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -157,15 +200,81 @@
     };
 
     // Computers look around with the mouse; browsers only allow capturing it during a click.
+    // (Escape lets go of it, so the settings button can be clicked.)
     function capturePointer() {
-      if (window.isMobileDevice() || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+      if (window.isMobileDevice() || settingsOpen || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
       try { var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     }
     canvas.addEventListener("mousedown", function (e) { if (entered && e.button === 0) capturePointer(); }, true);
 
+    // Settings (top right): field of view and look sensitivity, remembered in this browser and
+    // passed to the game (Player.SetFieldOfView / SetSensitivity).
+    var DEFAULTS = { fov: 70, sensitivity: 1 };
+    var settingsButton = document.getElementById("settingsButton"), settingsPanel = document.getElementById("settingsPanel");
+    var fovInput = document.getElementById("fov"), sensInput = document.getElementById("sensitivity");
+    var settingsOpen = false;
+    function loadSetting(key, fallback) {
+      var v = NaN;
+      try { v = parseFloat(localStorage.getItem("pyc." + key)); } catch (e) {}
+      return isNaN(v) ? fallback : v;
+    }
+    function showValues() {
+      document.getElementById("fovValue").textContent = Math.round(fovInput.value) + "°";
+      document.getElementById("sensitivityValue").textContent = Number(sensInput.value).toFixed(2);
+    }
+    function sendSettings() {
+      if (!window.unityGame) return;
+      try {
+        window.unityGame.SendMessage("Player", "SetFieldOfView", Number(fovInput.value));
+        window.unityGame.SendMessage("Player", "SetSensitivity", Number(sensInput.value));
+      } catch (e) {}
+    }
+    function saveSettings() {
+      try { localStorage.setItem("pyc.fov", fovInput.value); localStorage.setItem("pyc.sensitivity", sensInput.value); } catch (e) {}
+      showValues();
+      sendSettings();
+    }
+    fovInput.value = loadSetting("fov", DEFAULTS.fov);
+    sensInput.value = loadSetting("sensitivity", DEFAULTS.sensitivity);
+    showValues();
+    fovInput.addEventListener("input", saveSettings);
+    sensInput.addEventListener("input", saveSettings);
+    document.getElementById("settingsReset").addEventListener("click", function () {
+      fovInput.value = DEFAULTS.fov; sensInput.value = DEFAULTS.sensitivity; saveSettings();
+    });
+    function setSettingsOpen(open) {
+      settingsOpen = open;
+      settingsPanel.classList.toggle("open", open);
+      settingsButton.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {} }
+      else { settingsButton.blur(); canvas.focus({ preventScroll: true }); }
+    }
+    settingsButton.addEventListener("click", function () { setSettingsOpen(!settingsOpen); });
+    // While it's open the game doesn't move or look around; Escape or a click outside closes it.
+    ["keydown", "keyup", "keypress", "mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!settingsOpen) return;
+        var inside = e.target && e.target.closest && e.target.closest("#settingsPanel, #settingsButton");
+        if (type === "keydown" && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
+        if (inside) { if (type.indexOf("key") !== 0) e.stopPropagation(); return; }
+        e.stopImmediatePropagation();
+        if (type === "mousedown" || type === "touchstart") { e.preventDefault(); setSettingsOpen(false); }
+      }, { capture: true, passive: false });
+    });
+    // Arrow keys on a slider move the slider, not you.
+    ["keydown", "keyup", "keypress"].forEach(function (type) {
+      settingsPanel.addEventListener(type, function (e) { if (e.key !== "Escape") e.stopPropagation(); });
+    });
+    // Touches and clicks on the button itself never reach the game.
+    ["mousedown", "touchstart", "pointerdown"].forEach(function (type) {
+      settingsButton.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+
     function enterGame() {
       if (!ready || entered) return;
       entered = true;
+      settingsButton.classList.add("shown");
+      sendSettings();
       capturePointer();
       window.gameCovered = false;
       loading.style.opacity = "0";
@@ -177,7 +286,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/28ef30772e26edd9efb58dc19384522e.loader.js";
+    script.src = "Build/208e92a905b98a0b9895e5ad49da4e1e.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

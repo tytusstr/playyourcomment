@@ -12,7 +12,7 @@ namespace PlayYourComment
     public class Player : MonoBehaviour
     {
         public const float EyeHeight = 1.62f;
-        const float WalkSpeed = 3.2f;
+        const float WalkSpeed = 2.8f;
         const float RunSpeed = 6.5f;
         const float Gravity = 20f;
         // Degrees per pixel of mouse / finger movement.
@@ -24,7 +24,13 @@ namespace PlayYourComment
 
         CharacterController m_Controller;
         CharacterBody m_Body;
+        Footsteps m_Footsteps;
         float m_Yaw, m_Pitch, m_FallSpeed;
+        float m_Sensitivity = 1f;
+
+        // Called by the page's Settings panel (index.html) through SendMessage.
+        public void SetFieldOfView(float degrees) => Camera.fieldOfView = Mathf.Clamp(degrees, 50f, 110f);
+        public void SetSensitivity(float multiplier) => m_Sensitivity = Mathf.Clamp(multiplier, 0.1f, 5f);
 
         public static Player Create(Material characterMaterial)
         {
@@ -53,6 +59,7 @@ namespace PlayYourComment
 
             // Your own body: you see its shadow (the camera sits inside its head).
             player.m_Body = CharacterBody.Create(go.transform, characterMaterial, shadowOnly: true);
+            player.m_Footsteps = Footsteps.Create(go);
             return player;
         }
 
@@ -69,9 +76,9 @@ namespace PlayYourComment
             Vector2 turn = Vector2.zero;
             var mouse = Mouse.current;
             if (mouse != null && MouseCaptured())
-                turn += mouse.delta.ReadValue() * MouseLook;
+                turn += mouse.delta.ReadValue() * (MouseLook * m_Sensitivity);
             if (touch != null && touch.LookPad != null)
-                turn += touch.LookPad.ConsumeDelta() * TouchLook;
+                turn += touch.LookPad.ConsumeDelta() * (TouchLook * m_Sensitivity);
 
             m_Yaw += turn.x;
             m_Pitch = Mathf.Clamp(m_Pitch - turn.y, -85f, 85f);
@@ -123,7 +130,9 @@ namespace PlayYourComment
             m_Controller.Move(move * Time.deltaTime);
 
             Vector3 v = m_Controller.velocity;
-            if (m_Body != null) m_Body.SetSpeed(new Vector2(v.x, v.z).magnitude);
+            float groundSpeed = new Vector2(v.x, v.z).magnitude;
+            if (m_Body != null) m_Body.SetSpeed(groundSpeed);
+            if (m_Footsteps != null) m_Footsteps.Step(groundSpeed, m_Controller.isGrounded, RunSpeed);
         }
     }
 }

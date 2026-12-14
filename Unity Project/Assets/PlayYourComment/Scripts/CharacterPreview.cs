@@ -50,7 +50,7 @@ namespace PlayYourComment
         }
 
         /// <summary>Turns it by a drag of "pixels" across the stage.</summary>
-        public void Turn(float pixels) => m_Yaw -= pixels * 0.6f;
+        public void Turn(float pixels) => m_Yaw -= pixels * 0.9f;
 
         public void Wear(int character)
         {

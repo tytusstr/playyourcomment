@@ -96,7 +96,10 @@
       font: inherit; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
     #settingsTabs button[aria-selected="true"] { background: rgba(255,255,255,0.16); color: #fff; }
     #settingsTabs button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
-    #settingsPanel.character { background: rgba(20,20,22,0.42); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #settingsPanel.character { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #settingsPanel.character #settingsTabs { background: rgba(20,20,22,0.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    #settingsPanel.character #charLabel, #settingsPanel.character #charHint { text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
+    #charLabel .crown { width: 1.25em; height: 1.25em; }
     #characterPage { display: none; }
     #settingsPanel.character #characterPage { display: block; }
     #settingsPanel.character #settingsPage { display: none; }
@@ -108,8 +111,8 @@
     .charArrow:hover { background: rgba(20,20,22,0.75); }
     .charArrow:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.4); }
     #charPrev { left: 0; } #charNext { right: 0; }
-    #charLabel { margin-top: 8px; text-align: center; font-size: 12px; color: rgba(255,255,255,0.75); font-variant-numeric: tabular-nums; }
-    #charHint { margin-top: 3px; text-align: center; font-size: 11px; color: rgba(255,255,255,0.45); }
+    #charLabel { margin-top: 8px; text-align: center; font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+    #charHint { margin-top: 3px; text-align: center; font-size: 11px; color: rgba(255,255,255,0.8); }
     #settingsPanel h2 { margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
     .setting { margin-bottom: 14px; }
     .setting .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
@@ -231,12 +234,12 @@
   <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
     <div id="settingsTabs" role="tablist"><button id="tabSettings" type="button" role="tab" aria-selected="true">Settings</button><button id="tabCharacter" type="button" role="tab" aria-selected="false">Character</button></div>
     <div id="characterPage">
-      <div id="charStage" aria-label="Your character (drag to turn it around)">
+      <div id="charStage" aria-label="Your character (drag to turn)">
         <button id="charPrev" class="charArrow" type="button" aria-label="Previous character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button id="charNext" class="charArrow" type="button" aria-label="Next character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
       <div id="charLabel" aria-live="polite"></div>
-      <div id="charHint">Drag to turn around</div>
+      <div id="charHint">Drag to turn</div>
     </div>
     <div id="settingsPage">
     <div class="setting"><div class="row"><label for="settingsName">Name</label></div>
@@ -363,9 +366,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/88837ed035e45b1d96e57b7c45405432.data.unityweb" : "Build/87986f814bfc5c55457c3085ec4f642b.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/1c5982c50d660d5a466fe02c8af4f95f.data.unityweb" : "Build/52c8c38a090ecf6266e9a77d175235d8.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/c2cd99a0fd95ecaa53847eb1f36e0d29.wasm.unityweb",
+      codeUrl: "Build/4a2d95ef466078c6dcd312d8c661f56b.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -466,7 +469,8 @@
     function showCharacter() {
       var n = characterCount();
       if (character >= CHARACTERS && !pageIsOwner) { charLabel.textContent = "Character"; return; }
-      charLabel.textContent = (character >= CHARACTERS ? "Suit (only you) · " : "") + (character + 1) + " of " + n;
+      charLabel.textContent = (character + 1) + " of " + n;
+      if (character >= CHARACTERS) charLabel.insertAdjacentHTML("afterbegin", CROWN_SVG); // the owner's own
     }
     function stepCharacter(d) {
       var n = characterCount();

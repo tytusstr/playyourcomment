@@ -5,51 +5,69 @@ using UnityEngine.Playables;
 namespace PlayYourComment
 {
     /// <summary>
-    /// The character (Resources/Player: Male_Adult_01 from Microsoft Rocketbox, MIT licence),
+    /// A character (Resources/Characters: 11 people from Microsoft Rocketbox, MIT licence),
     /// standing on the ground and blending idle / walk / jog / sprint by how fast it moves.
+    /// Women use the women's recordings, men the men's.
     /// </summary>
     public class CharacterBody : MonoBehaviour
     {
-        public const string Model = "Player/Male_Adult_01";
+        /// <summary>Everyone there is to be. A player's character is a number into this list.</summary>
+        public static readonly string[] Characters =
+        {
+            "Female_Adult_04", "Female_Adult_08", "Female_Adult_12", "Female_Adult_17",
+            "Male_Adult_01", "Male_Adult_04", "Male_Adult_08", "Male_Adult_12",
+            "Male_Adult_16", "Male_Adult_17", "Male_Adult_19",
+        };
         // The recordings and the speed (m/s) each was recorded moving at, and how fast to play
         // each so the feet keep pace with the ground at that speed.
-        static readonly string[] k_Clips = { "m_idle_neutral_01", "m_walk_neutral_01", "m_run_neutral_01", "m_run_fast_01" };
+        static readonly string[] k_Clips = { "idle_neutral_01", "walk_neutral_01", "run_neutral_01", "run_fast_01" };
         static readonly float[] k_Speeds = { 0f, 1.3f, 2.9f, 4.5f };
         static readonly float[] k_TimeScales = { 1f, 1.3f / 1.01f, 1f, 0.85f };
+
+        /// <summary>A random character number.</summary>
+        public static int RandomCharacter() => Random.Range(0, Characters.Length);
+
+        /// <summary>Any number made into a real character number (numbers from other players are checked here).</summary>
+        public static int Valid(int character) => character >= 0 && character < Characters.Length ? character : 0;
 
         PlayableGraph m_Graph;
         AnimationMixerPlayable m_Mixer;
         AnimationClipPlayable[] m_Playables;
         float m_Speed;
 
-        /// <summary>Puts a character under parent. Its own player only sees its shadow.</summary>
-        public static CharacterBody Create(Transform parent, bool shadowOnly)
+        public int Character { get; private set; }
+
+        /// <summary>Puts character number "character" under parent. Its own player only sees its shadow.</summary>
+        public static CharacterBody Create(Transform parent, bool shadowOnly, int character)
         {
-            var prefab = Resources.Load<GameObject>(Model);
-            if (prefab == null) { Debug.LogError($"Character model (Resources/{Model}) is missing."); return null; }
+            character = Valid(character);
+            string name = Characters[character];
+            var prefab = Resources.Load<GameObject>($"Characters/{name}/{name}");
+            if (prefab == null) { Debug.LogError($"Character model (Resources/Characters/{name}) is missing."); return null; }
             var model = Instantiate(prefab, parent, false);
             model.name = "Character";
             var body = model.AddComponent<CharacterBody>();
+            body.Character = character;
 
-            ApplyMaterials(model);
+            ApplyMaterials(model, name);
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
                 r.shadowCastingMode = shadowOnly ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r is SkinnedMeshRenderer skinned) skinned.updateWhenOffscreen = true;
             }
-            body.StartAnimations();
+            body.StartAnimations(name.StartsWith("Female") ? "f_" : "m_");
             return body;
         }
 
         /// <summary>
-        /// Gives each part its own material from Resources/PlayerMaterials: head, body, and the
+        /// Gives each part its own material from the character's folder: head, body, and the
         /// see-through bits (eyelashes, hair edges), picked by the model's material names.
         /// </summary>
-        public static void ApplyMaterials(GameObject model)
+        public static void ApplyMaterials(GameObject model, string character)
         {
-            var head = Resources.Load<Material>("PlayerMaterials/Head");
-            var body = Resources.Load<Material>("PlayerMaterials/Body");
-            var opacity = Resources.Load<Material>("PlayerMaterials/Opacity");
+            var head = Resources.Load<Material>($"Characters/{character}/Head");
+            var body = Resources.Load<Material>($"Characters/{character}/Body");
+            var opacity = Resources.Load<Material>($"Characters/{character}/Opacity");
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
@@ -70,7 +88,7 @@ namespace PlayYourComment
             return null;
         }
 
-        void StartAnimations()
+        void StartAnimations(string clipPrefix)
         {
             var animator = GetComponent<Animator>();
             if (animator == null) animator = gameObject.AddComponent<Animator>();
@@ -83,8 +101,8 @@ namespace PlayYourComment
             m_Playables = new AnimationClipPlayable[k_Clips.Length];
             for (int i = 0; i < k_Clips.Length; i++)
             {
-                var clip = LoadClip(k_Clips[i]);
-                if (clip == null) { Debug.LogError($"Character animation {k_Clips[i]} not found."); m_Graph.Destroy(); return; }
+                var clip = LoadClip(clipPrefix + k_Clips[i]);
+                if (clip == null) { Debug.LogError($"Character animation {clipPrefix}{k_Clips[i]} not found."); m_Graph.Destroy(); return; }
                 m_Playables[i] = AnimationClipPlayable.Create(m_Graph, clip);
                 m_Playables[i].SetSpeed(k_TimeScales[i]);
                 m_Graph.Connect(m_Playables[i], 0, m_Mixer, i);

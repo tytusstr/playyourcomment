@@ -14,17 +14,16 @@ namespace PlayYourComment.Editor
         public static void Save()
         {
             ProjectSetup.SetUp(); // makes sure the materials are up to date
-            var model = Object.Instantiate(Resources.Load<GameObject>(CharacterBody.Model));
-            model.hideFlags = HideFlags.HideAndDontSave;
-            CharacterBody.ApplyMaterials(model);
             Directory.CreateDirectory("CharacterPictures");
-
-            Pose(model, "m_idle_neutral_01", 0.5f);
-            Shoot("front", 180f);
-            Shoot("side", 90f);
-            Shoot("back", 0f);
-
-            Object.DestroyImmediate(model);
+            foreach (string name in CharacterBody.Characters)
+            {
+                var model = Object.Instantiate(Resources.Load<GameObject>($"Characters/{name}/{name}"));
+                model.hideFlags = HideFlags.HideAndDontSave;
+                CharacterBody.ApplyMaterials(model, name);
+                Pose(model, (name.StartsWith("Female") ? "f_" : "m_") + "idle_neutral_01", 0.5f);
+                Shoot(name + "-front", 180f);
+                Object.DestroyImmediate(model);
+            }
             Debug.Log("Character pictures saved: " + Path.GetFullPath("CharacterPictures"));
         }
 

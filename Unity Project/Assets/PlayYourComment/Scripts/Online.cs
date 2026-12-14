@@ -19,7 +19,7 @@ namespace PlayYourComment
         /// <summary>The most people the online server takes at once: the Photon app is on the free 20 CCU plan (everyone connected counts).</summary>
         public const int DefaultMaxPlayers = 20;
         /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
-        public const int NetworkVersion = 2;
+        public const int NetworkVersion = 3;
         const string SessionName = "play-your-comment";
         // Away this long without touching anything while online: you're moved offline, so you
         // don't hold a place someone else could use.
@@ -200,9 +200,11 @@ namespace PlayYourComment
                 return;
             }
             Current = Mode.Online;
-            var prefab = Resources.Load<NetworkObject>("NetworkPlayer");
+            // Online and offline are two separate worlds: you always arrive in the middle.
             var me = FindAnyObjectByType<Player>();
-            runner.Spawn(prefab, me != null ? me.transform.position : Vector3.zero, Quaternion.identity, runner.LocalPlayer);
+            if (me != null) me.ReturnToStart();
+            var prefab = Resources.Load<NetworkObject>("NetworkPlayer");
+            runner.Spawn(prefab, Vector3.zero, Quaternion.identity, runner.LocalPlayer);
             Report();
         }
 
@@ -228,6 +230,9 @@ namespace PlayYourComment
             Local = null;
             if (wasOnline)
             {
+                // Back in the offline world, starting from its middle.
+                var me = FindAnyObjectByType<Player>();
+                if (me != null) me.ReturnToStart();
                 // You've left: the count goes down by you now, and is looked up again shortly.
                 m_Count = Mathf.Max(0, m_Count - 1);
                 m_NextCheck = Time.unscaledTime + 5f;

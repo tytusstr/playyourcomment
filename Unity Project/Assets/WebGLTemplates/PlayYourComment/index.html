@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Third-party licences: characters and animations from Microsoft Rocketbox (MIT), see licenses/rocketbox.txt -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -102,9 +103,6 @@
     #settingsReset { display: block; margin: 2px 0 0 auto; padding: 4px 0; background: none; border: none; cursor: pointer;
       font: inherit; font-size: 12px; color: rgba(255,255,255,0.5); }
     #settingsReset:hover { color: rgba(255,255,255,0.85); }
-    #credits { margin: 10px -16px -12px; padding: 9px 16px 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: rgba(255,255,255,0.4); }
-    #credits a { color: inherit; }
-    #credits a:hover { color: rgba(255,255,255,0.75); }
     /* Online or offline: two plain buttons side by side in Settings. */
     .modes { display: flex; padding: 2px; border-radius: 8px; background: rgba(255,255,255,0.08); }
     .modes button { flex: 1; padding: 6px 0; border: none; border-radius: 6px; background: none; cursor: pointer; outline: none;
@@ -176,7 +174,6 @@
     <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
       <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
     <button id="settingsReset" type="button">Reset to defaults</button>
-    <div id="credits">Character: <a href="licenses/rocketbox.txt" target="_blank" rel="noopener">Microsoft Rocketbox</a> (MIT)</div>
   </div>
   <div id="onlineCount" aria-live="polite" data-nosnippet><i></i><b id="onlineText"></b><span id="onlineMode"></span></div>
   <div id="notice" role="status" aria-live="polite" data-nosnippet></div>

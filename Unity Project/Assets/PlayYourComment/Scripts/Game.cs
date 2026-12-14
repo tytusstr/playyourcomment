@@ -18,6 +18,10 @@ namespace PlayYourComment
             var floor = EndlessFloor.Create(Resources.Load<Material>("FloorMaterial"));
             var player = Player.Create();
             floor.follow = player.transform;
+#if UNITY_EDITOR
+            // Tools > Play Your Comment > Record Reel (editor only).
+            if (ReelDirector.Requested) { ReelDirector.Begin(player, floor); return; }
+#endif
 
             if (phone) player.touch = TouchControls.Create();
             Online.Create(); // joins the online server once you press Enter

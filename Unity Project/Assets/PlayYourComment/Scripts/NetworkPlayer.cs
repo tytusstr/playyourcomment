@@ -20,6 +20,8 @@ namespace PlayYourComment
         [Networked] public float Yaw { get; set; }
         [Networked] public float Speed { get; set; }
         [Networked] public NetworkString<_16> Name { get; set; }
+        /// <summary>Which character they are (CharacterBody.Characters); checked before use.</summary>
+        [Networked] public byte Character { get; set; }
 
         // The world's edges (the floor's collider) and the fastest anyone really moves.
         const float WorldLimit = 100000f, LowestY = -20f, HighestY = 200f, TopSpeed = 8f;
@@ -59,7 +61,7 @@ namespace PlayYourComment
             }
             if (shown >= Online.DefaultMaxPlayers) return;
 
-            m_Body = CharacterBody.Create(transform, shadowOnly: false);
+            m_Body = CharacterBody.Create(transform, shadowOnly: false, CharacterBody.Valid(Character));
             transform.SetPositionAndRotation(SafePosition(transform.position), Quaternion.Euler(0f, SafeYaw(), 0f));
             m_Placed = true;
             m_Changes = GetChangeDetector(ChangeDetector.Source.SimulationState);
@@ -80,6 +82,7 @@ namespace PlayYourComment
         void Share()
         {
             if (m_Me == null) return;
+            Character = (byte)m_Me.Character;
             Position = m_Me.transform.position;
             Yaw = m_Me.Yaw;
             Speed = m_Me.GroundSpeed;
@@ -96,7 +99,15 @@ namespace PlayYourComment
             if (HasStateAuthority || m_Body == null) return;
 
             foreach (var change in m_Changes.DetectChanges(this))
+            {
                 if (change == nameof(Name)) DisplayName = NameRules.ForDisplay(Name.ToString());
+                if (change == nameof(Character) && CharacterBody.Valid(Character) != m_Body.Character)
+                {
+                    Destroy(m_Body.gameObject);
+                    m_Body = CharacterBody.Create(transform, shadowOnly: false, CharacterBody.Valid(Character));
+                    if (m_Body == null) return;
+                }
+            }
 
             // Glide towards where they are (updates arrive many times a second); jump if far behind.
             Vector3 target = SafePosition(transform.position);

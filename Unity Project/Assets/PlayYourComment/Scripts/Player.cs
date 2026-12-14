@@ -29,7 +29,25 @@ namespace PlayYourComment
         /// <summary>Which way you face (degrees) and how fast you move along the ground (m/s), shared online.</summary>
         public float Yaw => m_Yaw;
         public float GroundSpeed { get; private set; }
+        /// <summary>Which of the characters you are (CharacterBody.Characters): picked at random each visit, shared online.</summary>
+        public int Character { get; private set; }
         float m_Sensitivity = 1f;
+
+        /// <summary>
+        /// Puts you back at the start: the middle of the world, facing ahead. Used whenever you
+        /// switch between the online and offline worlds (they're two separate places).
+        /// </summary>
+        public void ReturnToStart()
+        {
+            m_Controller.enabled = false;
+            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            m_Controller.enabled = true;
+            m_Yaw = 0f;
+            m_Pitch = 0f;
+            m_FallSpeed = 0f;
+            GroundSpeed = 0f;
+            Camera.transform.localRotation = Quaternion.identity;
+        }
 
         // Called by the page's Settings panel (index.html) through SendMessage.
         public void SetFieldOfView(float degrees) => Camera.fieldOfView = Mathf.Clamp(degrees, 50f, 110f);
@@ -61,7 +79,8 @@ namespace PlayYourComment
             cam.AddComponent<AudioListener>();
 
             // Your own body: you see its shadow (the camera sits inside its head).
-            player.m_Body = CharacterBody.Create(go.transform, shadowOnly: true);
+            player.Character = CharacterBody.RandomCharacter();
+            player.m_Body = CharacterBody.Create(go.transform, shadowOnly: true, player.Character);
             player.m_Footsteps = Footsteps.Create(go);
             return player;
         }

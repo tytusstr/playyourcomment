@@ -8,8 +8,8 @@ namespace PlayYourComment
     /// </summary>
     public class Footsteps : MonoBehaviour
     {
-        const float WalkStride = 1.5f; // metres between steps
-        const float RunStride = 2.3f;
+        const float WalkStride = 1.25f; // metres between steps
+        const float RunStride = 1.95f;
         const float Volume = 0.45f;
 
         AudioSource m_Source;

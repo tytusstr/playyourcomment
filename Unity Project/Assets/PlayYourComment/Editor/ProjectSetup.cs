@@ -85,22 +85,41 @@ namespace PlayYourComment.Editor
         {
             MakeMaterial("FloorMaterial", Color.white, 0.05f, null);
 
-            // The character's parts, each with its own colour and bump pictures (m002 = Male_Adult_01).
-            if (!AssetDatabase.IsValidFolder($"{Resources}/PlayerMaterials")) AssetDatabase.CreateFolder(Resources, "PlayerMaterials");
-            string tex = $"{Resources}/Player/m002_";
-            foreach (var (name, part, smoothness) in new[] { ("Body", "body", 0.2f), ("Head", "head", 0.35f), ("Opacity", "opacity", 0f) })
+            MakeCharacterMaterials();
+        }
+
+        // Every character (Resources/Characters/<name>) gets its own Head, Body and Opacity
+        // materials next to its model, from its colour and bump pictures (e.g. f004_body_color).
+        [MenuItem("Tools/Play Your Comment/Make Character Materials")]
+        static void MakeCharacterMaterials()
+        {
+            foreach (string folder in AssetDatabase.GetSubFolders($"{Resources}/Characters"))
             {
-                var mat = MakeMaterial("PlayerMaterials/" + name, Color.white, smoothness, AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_color.png"));
-                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_normal.png");
-                mat.SetTexture("_BumpMap", normal);
-                if (normal != null) mat.EnableKeyword("_NORMALMAP"); else mat.DisableKeyword("_NORMALMAP");
-                bool cutout = part == "opacity"; // eyelashes and hair edges: see-through, both sides
-                mat.SetFloat("_AlphaClip", cutout ? 1f : 0f);
-                mat.SetFloat("_Cutoff", 0.5f);
-                mat.SetFloat("_Cull", cutout ? 0f : 2f);
-                if (cutout) mat.EnableKeyword("_ALPHATEST_ON"); else mat.DisableKeyword("_ALPHATEST_ON");
-                EditorUtility.SetDirty(mat);
+                string prefix = null;
+                foreach (string guid in AssetDatabase.FindAssets("_body_color t:Texture2D", new[] { folder }))
+                {
+                    string file = System.IO.Path.GetFileName(AssetDatabase.GUIDToAssetPath(guid));
+                    prefix = file.Substring(0, file.IndexOf("_body_color"));
+                }
+                if (prefix == null) { Debug.LogWarning("No textures found in " + folder); continue; }
+                string tex = $"{folder}/{prefix}_";
+                string rel = folder.Substring(Resources.Length + 1); // e.g. Characters/Female_Adult_04
+                foreach (var (name, part, smoothness) in new[] { ("Body", "body", 0.2f), ("Head", "head", 0.35f), ("Opacity", "opacity", 0f) })
+                {
+                    var mat = MakeMaterial($"{rel}/{name}", Color.white, smoothness, AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_color.png"));
+                    var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(tex + part + "_normal.png");
+                    mat.SetTexture("_BumpMap", normal);
+                    if (normal != null) mat.EnableKeyword("_NORMALMAP"); else mat.DisableKeyword("_NORMALMAP");
+                    bool cutout = part == "opacity"; // eyelashes and hair edges: see-through, both sides
+                    mat.SetFloat("_AlphaClip", cutout ? 1f : 0f);
+                    mat.SetFloat("_Cutoff", 0.5f);
+                    mat.SetFloat("_Cull", cutout ? 0f : 2f);
+                    if (cutout) mat.EnableKeyword("_ALPHATEST_ON"); else mat.DisableKeyword("_ALPHATEST_ON");
+                    EditorUtility.SetDirty(mat);
+                }
             }
+            AssetDatabase.SaveAssets();
+            Debug.Log("Play Your Comment: character materials made.");
         }
 
         static void MakeScene()

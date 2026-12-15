@@ -23,8 +23,6 @@ namespace PlayYourComment
         [Networked] public NetworkString<_16> Name { get; set; }
         /// <summary>Which character they are (CharacterBody.Characters); checked before use.</summary>
         [Networked] public byte Character { get; set; }
-        /// <summary>What they're driving (0: on foot, Car.Kind: the F1 car).</summary>
-        [Networked] public byte Vehicle { get; set; }
 
         // The world's edges (the floor's collider) and the fastest anyone really moves.
         const float WorldLimit = 100000f, LowestY = -20f, HighestY = 200f, TopSpeed = 8f;
@@ -38,10 +36,9 @@ namespace PlayYourComment
         public bool Crown { get; private set; }
         public int PlayerId => Object != null ? Object.StateAuthority.PlayerId : 0;
         /// <summary>Where their name tag goes (just above the head).</summary>
-        public Vector3 TagPosition => transform.position + Vector3.up * (m_Car != null ? 1.75f : 2.05f);
+        public Vector3 TagPosition => transform.position + Vector3.up * 2.05f;
 
         CharacterBody m_Body;
-        CarBody m_Car;            // shown while they're driving
         Player m_Me;
         bool m_Placed;
         string m_SharedName;
@@ -232,7 +229,6 @@ namespace PlayYourComment
             Position = m_Me.transform.position;
             Yaw = m_Me.Yaw;
             Speed = m_Me.GroundSpeed;
-            Vehicle = m_Me.Vehicle;
             string name = Online.MyName;
             if (name != m_SharedName)
             {
@@ -276,27 +272,15 @@ namespace PlayYourComment
             }
             CheckRename(nameChanged);
 
-            // In the car: the car instead of them (made the first time they get in).
-            bool driving = Vehicle == Car.Kind;
-            if (driving && m_Car == null) m_Car = CarBody.Create(transform);
-            if (m_Car != null && m_Car.gameObject.activeSelf != driving) m_Car.gameObject.SetActive(driving);
-            if (m_Body.gameObject.activeSelf == driving) m_Body.gameObject.SetActive(!driving);
-
             // Glide towards where they are (updates arrive many times a second); jump if far behind.
-            // A car is followed a little ahead of its last update (it moves a long way between them).
-            float speed = float.IsFinite(Speed) ? Speed : 0f;
-            speed = driving ? Mathf.Clamp(speed, -CarReverse, Car.TopSpeed) : Mathf.Clamp(speed, 0f, TopSpeed);
             Vector3 target = SafePosition(transform.position);
-            if (driving) target += Quaternion.Euler(0f, SafeYaw(), 0f) * Vector3.forward * (speed * 0.06f);
-            float jumpIfFurther = driving ? 400f : 25f;
-            if (!m_Placed || (transform.position - target).sqrMagnitude > jumpIfFurther) transform.position = target;
-            else transform.position = Vector3.Lerp(transform.position, target, 1f - Mathf.Exp((driving ? -18f : -14f) * Time.deltaTime));
+            if (!m_Placed || (transform.position - target).sqrMagnitude > 25f) transform.position = target;
+            else transform.position = Vector3.Lerp(transform.position, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
             m_Placed = true;
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, SafeYaw(), 0f), 1f - Mathf.Exp(-12f * Time.deltaTime));
-            if (driving) m_Car.Drive(speed, 0f, Time.deltaTime);
-            else m_Body.SetSpeed(speed);
+            float speed = Speed;
+            m_Body.SetSpeed(float.IsFinite(speed) ? Mathf.Clamp(speed, 0f, TopSpeed) : 0f);
         }
-        const float CarReverse = 12f;
 
         // Their shared position, if it's a real place in the world (otherwise stay where they were).
         Vector3 SafePosition(Vector3 fallback)

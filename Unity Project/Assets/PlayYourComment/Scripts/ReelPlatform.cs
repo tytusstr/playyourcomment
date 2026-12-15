@@ -38,15 +38,9 @@ namespace PlayYourComment
     public class ReelPlatform : MonoBehaviour
     {
         const int Width = 1080, Height = 1920, Fps = 30;
-        const float Length = 29.65f;
-        // Right after "...to follow": cut to black, with the snap sound (mixed into Day1-audio.wav).
-        const float BlackAt = 28.585f;
+        const float Length = 29.5f;
         const float Css = 3f; // the overlay is laid out in phone (CSS) pixels: 360 × 640
         const float RiseFrom = 10.3f, RiseTo = 12.6f;
-        // The pause after "...decide" (2.48–2.935 s of the voiceover) is cut out of the sound
-        // (Day1-audio.wav) and skipped here too, so everything after it comes 0.455 s sooner, in step.
-        // All the times in this file are the voiceover's own, before the cut.
-        const float CutAt = 2.48f, CutLength = 0.455f;
         const float Drop = 4.05f;      // the floor bursts in, as the riser peaks...
         const float RiserEnd = 4.4f;   // ...and the riser cuts (Day1-audio.wav is mixed to this)
         const float TileReach = 120f;  // tiles out to here; the fog takes over beyond
@@ -75,11 +69,6 @@ namespace PlayYourComment
         Camera m_Cam;
         Transform m_Platform;
         float m_Time;
-
-        static bool s_Cover;
-
-        /// <summary>The reel's cover: still pictures (1080×1920) instead of the video.</summary>
-        public static void BeginCover(Player player, EndlessFloor floor) { s_Cover = true; Begin(player, floor); }
 
         public static void Begin(Player player, EndlessFloor floor)
         {
@@ -160,7 +149,6 @@ namespace PlayYourComment
                 (25.74f, "AND IF YOU"), (26.12f, "WANT TO SEE"), (26.46f, "WHAT HAPPENS"), (26.92f, "NEXT"), (27.35f, null),
                 (27.46f, "DON'T FORGET"), (27.90f, "TO FOLLOW"), (28.7f, null));
             At(22.41f, Confetti); // around the website's name
-            At(BlackAt, () => { m_Black.gameObject.SetActive(true); m_Black.SetAsLastSibling(); });
         }
 
         // ---------------------------------------------------------------- the camera
@@ -306,7 +294,6 @@ namespace PlayYourComment
             var frame = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
             string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Reel"));
             Directory.CreateDirectory(folder);
-            if (s_Cover) { yield return Cover(rt, frame, folder); yield break; }
             string path = Path.Combine(folder, "PlayYourComment-platform-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".mp4");
             var video = new VideoTrackAttributes
             {
@@ -314,7 +301,7 @@ namespace PlayYourComment
                 includeAlpha = false, bitRateMode = VideoBitrateMode.High
             };
             Time.captureFramerate = Fps;
-            int frames = Mathf.RoundToInt((Length - CutLength) * Fps);
+            int frames = Mathf.RoundToInt(Length * Fps);
             float[] voice = LoadVoiceover(out int rate);
             var audio = new AudioTrackAttributes { sampleRate = new MediaRational(rate), channelCount = 1, language = "en" };
             int perFrame = rate / Fps;
@@ -324,7 +311,6 @@ namespace PlayYourComment
                 for (int f = 0; f < frames; f++)
                 {
                     m_Time = f / (float)Fps;
-                    if (m_Time >= CutAt) m_Time += CutLength; // (the cut pause)
                     Tick(1f / Fps);
                     yield return new WaitForEndOfFrame();
                     var was = RenderTexture.active;
@@ -491,81 +477,6 @@ namespace PlayYourComment
             w.body.SetSpeed(w.speed);
         }
 
-        // ---------------------------------------------------------------- the cover
-
-        // Plays the story up to everyone standing on the risen platform, hides the overlay, then for
-        // each camera angle turns the three players nearly (not quite) toward the camera and saves a picture.
-        IEnumerator Cover(RenderTexture rt, Texture2D frame, string folder)
-        {
-            Time.captureFramerate = Fps;
-            for (int f = 0; m_Time < 15.4f; f++) { m_Time = f / (float)Fps; Tick(1f / Fps); yield return null; }
-            foreach (Transform child in m_Canvas) child.gameObject.SetActive(false); // (no chat, buttons or tags)
-            // A big "DAY 1" near the top, inside the 3:4 part Instagram shows on the profile grid.
-            var title = Label("Cover title", m_Canvas, 92f, FontStyle.Normal, new Color(1f, 0.13f, 0.16f)); // bright red
-            title.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/PlayYourComment/Editor/ReelFonts/Montserrat-ExtraBold.ttf");
-            title.text = "DAY 1";
-            title.alignment = TextAnchor.MiddleCenter;
-            title.horizontalOverflow = HorizontalWrapMode.Overflow;
-            title.verticalOverflow = VerticalWrapMode.Overflow;
-            var tt = title.rectTransform;
-            tt.anchorMin = tt.anchorMax = new Vector2(0.5f, 1f);
-            tt.pivot = new Vector2(0.5f, 0.5f);
-            tt.sizeDelta = new Vector2(340f, 110f);
-            tt.anchoredPosition = new Vector2(0f, -165f);
-            title.gameObject.AddComponent<ReelCaptionStroke>();
-            title.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.35f);
-            var angles = new (float around, float dist, float height, float lookUp, float fov)[]
-            {
-                (-28f, 16.5f, 0.6f, 1.3f, 40f),  // low and further out: the side and the whole staircase
-                (-28f, 16.5f, 0.1f, 1.4f, 40f),  // lower still
-                (-28f, 16.5f, 1.4f, 1.3f, 40f),  // the last one
-            };
-            float[] offsets = { 22f, -16f, 27f }; // each looks a little to one side of the camera
-            string stamp = DateTime.Now.ToString("yyyy-MM-dd-HHmmss");
-            for (int a = 0; a < angles.Length; a++)
-            {
-                var v = angles[a];
-                // Side by side as the camera sees them (none hiding another), slightly staggered.
-                Vector3 side = Quaternion.Euler(0f, v.around + 90f, 0f) * Vector3.forward, back = -Around(v.around, 1f);
-                float[] across = { -1.45f, 0.05f, 1.4f }, deep = { 0.2f, 0.7f, -0.1f };
-                for (int i = 0; i < m_Walkers.Count && i < across.Length; i++)
-                {
-                    Vector3 spot = side * across[i] + back * deep[i];
-                    m_Walkers[i].root.position = new Vector3(spot.x, m_Walkers[i].root.position.y, spot.z);
-                }
-                Vector3 c = Group();
-                Vector3 pos = c + Around(v.around, v.dist) + Vector3.up * v.height;
-                m_Cam.fieldOfView = v.fov;
-                m_Cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(c + Vector3.up * v.lookUp - pos));
-                for (int i = 0; i < m_Walkers.Count; i++)
-                {
-                    var w = m_Walkers[i];
-                    Vector3 to = pos - w.root.position;
-                    Face(w, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + offsets[i % offsets.Length]);
-                }
-                for (int i = 0; i < 45; i++)
-                {
-                    foreach (var w in m_Walkers) Move(w, 1f / Fps);
-                    yield return null;
-                }
-                yield return new WaitForEndOfFrame();
-                var was = RenderTexture.active;
-                RenderTexture.active = rt;
-                frame.ReadPixels(new Rect(0, 0, Width, Height), 0, 0, false);
-                frame.Apply(false);
-                RenderTexture.active = was;
-                string path = Path.Combine(folder, $"PlayYourComment-cover-{stamp}-{a + 1}.png");
-                File.WriteAllBytes(path, frame.EncodeToPNG());
-                Debug.Log("Cover saved: " + path);
-            }
-            Time.captureFramerate = 0;
-            RenderSettings.fogStartDistance = m_FogStart;
-            RenderSettings.fogEndDistance = m_FogEnd;
-            s_Cover = false;
-            Debug.Log("Covers done");
-            EditorApplication.ExitPlaymode();
-        }
-
         // ---------------------------------------------------------------- the players
 
         Walker AddWalker(string name, int character, Vector3 spot, float yaw)
@@ -675,7 +586,7 @@ namespace PlayYourComment
 
         // ---------------------------------------------------------------- the overlay (as the website draws it)
 
-        RectTransform m_Canvas, m_ChatList, m_ChatRow, m_Black;
+        RectTransform m_Canvas, m_ChatList, m_ChatRow;
         Text m_InputText;
         Font m_Font;
         Sprite m_Round6, m_Round8, m_Round2;
@@ -695,11 +606,6 @@ namespace PlayYourComment
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.scaleFactor = Css;
             m_Canvas = (RectTransform)go.transform;
-
-            m_Black = Panel("Black", m_Canvas, new Vector2(0.5f, 0.5f));
-            m_Black.anchorMin = Vector2.zero; m_Black.anchorMax = Vector2.one; m_Black.offsetMin = m_Black.offsetMax = Vector2.zero;
-            m_Black.gameObject.AddComponent<Image>().color = Color.black;
-            m_Black.gameObject.SetActive(false);
 
             m_ChatList = Panel("Chat", m_Canvas, new Vector2(0f, 1f));
             m_ChatList.anchoredPosition = new Vector2(ChatLeft, -ChatTop);

@@ -21,14 +21,6 @@ namespace PlayYourComment
             EditorApplication.EnterPlaymode();
         }
 
-        [MenuItem("Tools/Play Your Comment/Platform Reel Cover")]
-        static void PlatformCover()
-        {
-            if (EditorApplication.isPlaying) return;
-            ReelDirector.Request(4);
-            EditorApplication.EnterPlaymode();
-        }
-
         [MenuItem("Tools/Play Your Comment/Record Day 1 Edit")]
         static void RecordDay1()
         {

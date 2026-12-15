@@ -19,7 +19,7 @@ namespace PlayYourComment
         /// <summary>The most people the online server takes at once: the Photon app is on the free 20 CCU plan (everyone connected counts).</summary>
         public const int DefaultMaxPlayers = 20;
         /// <summary>Bump whenever NetworkPlayer's shared data changes, so old and new copies of the site never share a room.</summary>
-        public const int NetworkVersion = 5;
+        public const int NetworkVersion = 4;
         const string SessionName = "play-your-comment";
         // Away this long without touching anything while online: you're moved offline, so you
         // don't hold a place someone else could use.

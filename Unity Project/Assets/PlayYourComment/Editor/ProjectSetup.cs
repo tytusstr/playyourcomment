@@ -87,46 +87,6 @@ namespace PlayYourComment.Editor
 
             MakeCharacterMaterials();
             MakePlatformMaterials();
-            MakeCarMaterial();
-        }
-
-        // The F1 car (Resources/Car, CC BY: see Car/Sources.txt). One paint picture, every logo
-        // painted out; no bump or metal pictures (they had the lettering in them too), just
-        // even, glossy paint. The model: metres, no materials or animation of its own.
-        static void MakeCarMaterial()
-        {
-            const string model = Resources + "/Car/RB19.obj", paint = Resources + "/Car/RB19-paint.png";
-            if (AssetImporter.GetAtPath(model) is ModelImporter mi)
-            {
-                bool changed = false;
-                if (mi.materialImportMode != ModelImporterMaterialImportMode.None) { mi.materialImportMode = ModelImporterMaterialImportMode.None; changed = true; }
-                if (mi.importAnimation) { mi.importAnimation = false; changed = true; }
-                if (mi.animationType != ModelImporterAnimationType.None) { mi.animationType = ModelImporterAnimationType.None; changed = true; }
-                if (mi.isReadable) { mi.isReadable = false; changed = true; }
-                if (mi.meshCompression != ModelImporterMeshCompression.Medium) { mi.meshCompression = ModelImporterMeshCompression.Medium; changed = true; }
-                if (mi.importNormals != ModelImporterNormals.Import) { mi.importNormals = ModelImporterNormals.Import; changed = true; }
-                if (mi.importTangents != ModelImporterTangents.None) { mi.importTangents = ModelImporterTangents.None; changed = true; }
-                if (mi.importCameras || mi.importLights) { mi.importCameras = mi.importLights = false; changed = true; }
-                if (changed) mi.SaveAndReimport();
-            }
-            if (AssetImporter.GetAtPath(paint) is TextureImporter ti)
-            {
-                bool changed = false;
-                if (ti.maxTextureSize != 2048) { ti.maxTextureSize = 2048; changed = true; }
-                if (ti.anisoLevel != 4) { ti.anisoLevel = 4; changed = true; }
-                if (ti.alphaSource != TextureImporterAlphaSource.None) { ti.alphaSource = TextureImporterAlphaSource.None; changed = true; }
-                if (ti.textureCompression != TextureImporterCompression.Compressed) { ti.textureCompression = TextureImporterCompression.Compressed; changed = true; }
-                if (changed) ti.SaveAndReimport();
-            }
-            var mat = MakeMaterial("Car/RB19Paint", Color.white, 0.62f, AssetDatabase.LoadAssetAtPath<Texture2D>(paint));
-            mat.SetFloat("_Metallic", 0.2f);
-            EditorUtility.SetDirty(mat);
-            // The driver's helmet: dark blue with a red stripe, and a dark mirrored visor.
-            MakeMaterial("Car/Helmet", new Color(0.09f, 0.12f, 0.27f), 0.7f, null);
-            MakeMaterial("Car/HelmetStripe", new Color(0.78f, 0.08f, 0.1f), 0.7f, null);
-            var visor = MakeMaterial("Car/Visor", new Color(0.03f, 0.03f, 0.04f), 0.95f, null);
-            visor.SetFloat("_Metallic", 0.6f);
-            EditorUtility.SetDirty(visor);
         }
 
         // The brick spawn platform (BrickPlatform.cs): old red brick walls, worn brick paving on

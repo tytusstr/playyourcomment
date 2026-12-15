@@ -1,4 +1,0 @@
-The F1 car is based on "RB19_Verstappen" by dondifur
-https://sketchfab.com/3d-models/rb19-verstappen-fa39f15a0cbe4386a305596a021789e8
-licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
-Changes: logos and lettering removed from the paint, simplified materials, converted for the game.

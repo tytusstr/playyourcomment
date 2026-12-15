@@ -17,10 +17,12 @@ namespace PlayYourComment
             "Female_Adult_04", "Female_Adult_08", "Female_Adult_12", "Female_Adult_17",
             "Male_Adult_01", "Male_Adult_04", "Male_Adult_08", "Male_Adult_12",
             "Male_Adult_16", "Male_Adult_17", "Male_Adult_19",
-            "Business_Male_01", // (last: the owner's own, see OwnerSkin)
+            "Business_Male_01", "Police_Male_02", // (last: the owner's own, see OwnerSkin)
         };
-        /// <summary>The owner's special character (the suit): never given out at random, and shown only on the proved owner.</summary>
+        /// <summary>The first of the owner's own characters (the suit, then SWAT): never given out at random, and shown only on the proved owner.</summary>
         public const int OwnerSkin = 11;
+        /// <summary>One of the owner's own characters.</summary>
+        public static bool OwnerOnly(int character) => character >= OwnerSkin;
         /// <summary>What anyone else wearing the owner's character is shown as instead.</summary>
         public const int NotOwnerSkin = 4;
         // The recordings and the speed (m/s) each was recorded moving at, and how fast to play
@@ -42,7 +44,7 @@ namespace PlayYourComment
         public static int Valid(int character, bool owner)
         {
             character = Valid(character);
-            return character == OwnerSkin && !owner ? NotOwnerSkin : character;
+            return OwnerOnly(character) && !owner ? NotOwnerSkin : character;
         }
 
         PlayableGraph m_Graph;

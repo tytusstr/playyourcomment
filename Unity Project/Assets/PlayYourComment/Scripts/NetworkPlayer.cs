@@ -248,7 +248,7 @@ namespace PlayYourComment
             }
 
             if (m_OwnerVersion != Online.OwnerVersion) RefreshName();
-            if (m_Unproved || (Character == CharacterBody.OwnerSkin && !ProvedOwner)) Online.Instance?.NeedOwnerCheck();
+            if (m_Unproved || (CharacterBody.OwnerOnly(Character) && !ProvedOwner)) Online.Instance?.NeedOwnerCheck();
             if (ShownCharacter() != m_Body.Character) // (a new character, or the owner just proved)
             {
                 Destroy(m_Body.gameObject);
@@ -259,7 +259,7 @@ namespace PlayYourComment
             // Someone in the owner's character who isn't proved yet: hidden for a few seconds while
             // the proof arrives (so the owner never shows up as someone else), then shown as usual.
             bool waiting = false;
-            if (Character == CharacterBody.OwnerSkin && !ProvedOwner)
+            if (CharacterBody.OwnerOnly(Character) && !ProvedOwner)
             {
                 if (m_OwnerSkinSince < 0f) m_OwnerSkinSince = Time.unscaledTime;
                 waiting = Time.unscaledTime - m_OwnerSkinSince < 8f;

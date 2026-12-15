@@ -366,9 +366,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/4cb220a30a473d969d7d64e532c2f3b2.data.unityweb" : "Build/ace46901c12041d57386d8cf9d3517e8.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/d97c0177d073ab0d8ca7c847a0a9b9ae.data.unityweb" : "Build/8b92ee116e2640618bf08e0f87f96330.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/ece76f523aba69714fda6cc61ebe0c01.wasm.unityweb",
+      codeUrl: "Build/4b31e2862a2e4c4373913188e033dd62.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -455,17 +455,18 @@
 
     // Your character (Settings' Character tab). The one you pick is remembered here. Until you
     // pick one: a random one each visit, or for the owner (signed in with their private link)
-    // their own special one, the suit (the last; it's theirs to keep or change).
+    // the suit, the first of their own special ones (the last ones; theirs to keep or change).
     var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
+    var OWNER_CHARACTERS = 2; // the owner's own: the suit, then SWAT
     var hasOwnerLink = false;
     try { hasOwnerLink = !!localStorage.getItem("pyc.owner") || /[#&]owner=/.test(location.hash); } catch (e) {}
     var pageIsOwner = hasOwnerLink; // (the game itself only allows the suit once the owner is proved)
     var character = loadSetting("skin", NaN);
-    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character)) || (character === CHARACTERS && !hasOwnerLink))
+    if (!(character >= 0 && character < CHARACTERS + OWNER_CHARACTERS && character === Math.floor(character)) || (character >= CHARACTERS && !hasOwnerLink))
       character = hasOwnerLink ? CHARACTERS : Math.floor(Math.random() * CHARACTERS);
     var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
     var characterTab = false;
-    function characterCount() { return CHARACTERS + (pageIsOwner ? 1 : 0); }
+    function characterCount() { return CHARACTERS + (pageIsOwner ? OWNER_CHARACTERS : 0); }
     function showCharacter() {
       var n = characterCount();
       if (character >= CHARACTERS && !pageIsOwner) { charLabel.textContent = "Character"; return; }
@@ -1178,7 +1179,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/b655123b98a6d14101c4526da3cf597f.loader.js";
+    script.src = "Build/04754502dc81680c522c228a77a5232a.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";

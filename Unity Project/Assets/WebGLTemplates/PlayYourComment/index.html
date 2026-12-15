@@ -463,17 +463,18 @@
 
     // Your character (Settings' Character tab). The one you pick is remembered here. Until you
     // pick one: a random one each visit, or for the owner (signed in with their private link)
-    // their own special one, the suit (the last; it's theirs to keep or change).
+    // the suit, the first of their own special ones (the last ones; theirs to keep or change).
     var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
+    var OWNER_CHARACTERS = 2; // the owner's own: the suit, then SWAT
     var hasOwnerLink = false;
     try { hasOwnerLink = !!localStorage.getItem("pyc.owner") || /[#&]owner=/.test(location.hash); } catch (e) {}
     var pageIsOwner = hasOwnerLink; // (the game itself only allows the suit once the owner is proved)
     var character = loadSetting("skin", NaN);
-    if (!(character >= 0 && character <= CHARACTERS && character === Math.floor(character)) || (character === CHARACTERS && !hasOwnerLink))
+    if (!(character >= 0 && character < CHARACTERS + OWNER_CHARACTERS && character === Math.floor(character)) || (character >= CHARACTERS && !hasOwnerLink))
       character = hasOwnerLink ? CHARACTERS : Math.floor(Math.random() * CHARACTERS);
     var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
     var characterTab = false;
-    function characterCount() { return CHARACTERS + (pageIsOwner ? 1 : 0); }
+    function characterCount() { return CHARACTERS + (pageIsOwner ? OWNER_CHARACTERS : 0); }
     function showCharacter() {
       var n = characterCount();
       if (character >= CHARACTERS && !pageIsOwner) { charLabel.textContent = "Character"; return; }

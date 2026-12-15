@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Third-party licences: characters and animations from Microsoft Rocketbox (MIT), see licenses/rocketbox.txt -->
+  <!-- F1 car: "RB19_Verstappen" by dondifur (https://sketchfab.com/3d-models/rb19-verstappen-fa39f15a0cbe4386a305596a021789e8), CC BY 4.0, logos removed; see licenses/rb19.txt -->
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow"> <!-- private Day 2 preview: not linked anywhere -->
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Play Your Comment</title>
+  <meta name="description" content="A 3D world where the top comment gets added every day. Play it in your browser.">
+  
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Play Your Comment">
+  <meta property="og:description" content="A 3D world where the top comment gets added every day. Play it in your browser.">
+  <meta property="og:url" content="https://playyourcomment.com/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Play Your Comment">
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "VideoGame", "name": "Play Your Comment", "url": "https://playyourcomment.com/",
+    "description": "A 3D world where the top comment gets added every day. Play it in your browser.",
+    "gamePlatform": ["Web browser"], "playMode": "MultiPlayer" }
+  </script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; outline: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; transition: opacity 0.4s ease; }
+    #loading > * { grid-area: 1 / 1; }
+    #insta { position: absolute; left: 50%; bottom: max(26px, 11vh); transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+      color: rgba(255,255,255,0.72); text-decoration: none; opacity: 0; pointer-events: none; transition: opacity 1.2s ease, color 0.25s ease; white-space: nowrap;
+      font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.06em; -webkit-tap-highlight-color: transparent; }
+    #insta:hover { color: #fff; }
+    #loading.ready #insta { opacity: 1; pointer-events: auto; }
+    @media (max-height: 420px) { #insta { bottom: 14px; } }
+    #bar { width: min(60vw, 320px); height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); overflow: hidden; transition: opacity 0.3s ease; }
+    #fill { width: 0%; height: 100%; border-radius: 2px; background: rgba(255,255,255,0.85); transition: width 0.2s linear; }
+    #entry { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    #title { max-width: 92vw; margin-bottom: 30px; text-align: center; color: #fff; opacity: 0; transition: opacity 1.2s ease;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; text-transform: uppercase; }
+    #title b { display: block; font-weight: 700; font-size: clamp(22px, 3.6vw, 40px); line-height: 1.25; letter-spacing: 0.2em; text-indent: 0.2em; }
+    #enter { opacity: 0; pointer-events: none; transform: translateY(4px);
+      transition: opacity 0.6s ease, transform 0.6s ease, background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.85em; text-indent: 0.85em; text-transform: uppercase;
+      color: rgba(255,255,255,0.9); background: transparent; border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 10px; padding: 16px 0; width: 179px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+    #enter:hover, #enter:focus-visible { color: #000; background: #fff; border-color: #fff; }
+    #enter:active { transform: scale(0.98); }
+    #loading.ready #bar { opacity: 0; pointer-events: none; transition-duration: 0.15s; }
+    #nameError:empty { display: none; }
+    #loading.ready #title { opacity: 1; }
+    #loading.ready #enter { opacity: 1; pointer-events: auto; transform: none; }
+    /* Your name, above Enter (remembered for next time). */
+    #nameForm { margin: -14px 0 -4px; display: flex; flex-direction: column; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+    #loading.ready #nameForm { opacity: 1; pointer-events: auto; transition-delay: 0.15s; }
+    #loading.connecting #nameForm { opacity: 0; pointer-events: none; }
+    input.name { -webkit-user-select: text; user-select: text; box-sizing: border-box; outline: none; -webkit-appearance: none; appearance: none;
+      font: 400 16px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; transition: border-color 0.2s ease, background-color 0.2s ease; }
+    input.name::placeholder { color: rgba(255,255,255,0.38); }
+    input.name:focus { border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.09); }
+    #nameInput { width: 179px; padding: 13px 12px; text-align: center; }
+    #nameError { margin-top: 8px; font: 400 12px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #ff8a80; text-align: center; }
+    /* Name tags above other players (placed by the game every frame). */
+    #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+    .tag { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform, opacity; transform-origin: 50% 100%;
+      padding: 2px 6px 3px; border-radius: 2px; background: rgba(0,0,0,0.28); color: rgba(255,255,255,0.92);
+      font: 500 13px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.02em; }
+    /* After Enter, while joining the online world: three dots in place of the button. */
+    #enterSlot { display: grid; place-items: center; }
+    #enterSlot > * { grid-area: 1 / 1; }
+    .dots { display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+    .dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: dot 1.2s ease-in-out infinite; }
+    .dots i:nth-child(2) { animation-delay: 0.15s; }
+    .dots i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes dot { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+    #loading.connecting #enter { opacity: 0; pointer-events: none; }
+    #loading.connecting #enterDots { opacity: 1; }
+    /* Switching to online from Settings: the same dots over the world. */
+    #connecting { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: rgba(0,0,0,0.55); }
+    #connecting.shown { display: grid; }
+    #connecting .dots { opacity: 1; }
+    /* Settings: a small button in the top right corner and a plain panel under it. */
+    #settingsButton { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 5;
+      width: 40px; height: 40px; display: none; place-items: center; padding: 0; cursor: pointer; outline: none;
+      background: rgba(20,20,22,0.42); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; color: rgba(255,255,255,0.92);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-tap-highlight-color: transparent; transition: background-color 0.15s ease; }
+    #settingsButton.shown { display: grid; }
+    #settingsButton:hover, #settingsButton[aria-expanded="true"] { background: rgba(20,20,22,0.62); }
+    #settingsButton:focus-visible { border-color: rgba(255,255,255,0.6); }
+    #settingsPanel { position: fixed; top: calc(max(14px, env(safe-area-inset-top)) + 48px); right: max(14px, env(safe-area-inset-right)); z-index: 5;
+      width: 260px; box-sizing: border-box; padding: 16px 16px 12px; display: none;
+      background: rgba(20,20,22,0.78); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #fff;
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
+      font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+    #settingsPanel.open { display: block; }
+    /* Two tabs: Settings and Character. On Character the panel is see-through (no blur) so the
+       game's picture of your character, drawn right under the stage, shows clearly. */
+    #settingsTabs { display: flex; padding: 2px; margin: 0 0 14px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+    #settingsTabs button { flex: 1; padding: 6px 0; border: none; border-radius: 6px; background: none; cursor: pointer; outline: none;
+      font: inherit; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
+    #settingsTabs button[aria-selected="true"] { background: rgba(255,255,255,0.16); color: #fff; }
+    #settingsTabs button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+    /* (On Character the game draws this panel's dark background itself, right under the
+       character, so the character sits on top of it: the page's own is left out there.) */
+    #settingsPanel.character { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #charLabel .crown { width: 1.25em; height: 1.25em; }
+    #characterPage { display: none; }
+    #settingsPanel.character #characterPage { display: block; }
+    #settingsPanel.character #settingsPage { display: none; }
+    #charStage { position: relative; height: min(320px, calc(100vh - 170px)); min-height: 150px; cursor: grab; touch-action: none; }
+    #charStage:active { cursor: grabbing; }
+    .charArrow { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center; padding: 0;
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 50%; background: rgba(20,20,22,0.55); color: #fff; cursor: pointer; outline: none;
+      -webkit-tap-highlight-color: transparent; }
+    .charArrow:hover { background: rgba(20,20,22,0.75); }
+    .charArrow:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.4); }
+    #charPrev { left: 0; } #charNext { right: 0; }
+    #charLabel { margin-top: 8px; text-align: center; font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+    #charHint { margin-top: 3px; text-align: center; font-size: 11px; color: rgba(255,255,255,0.8); }
+    #settingsPanel h2 { margin: 0 0 14px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+    .setting { margin-bottom: 14px; }
+    .setting .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .setting label { color: rgba(255,255,255,0.72); }
+    .setting output { font-variant-numeric: tabular-nums; color: #fff; }
+    .setting input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+    .setting input[type=range]::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.22); }
+    .setting input[type=range]::-moz-range-track { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.22); }
+    .setting input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: #fff; border: none; }
+    .setting input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: none; }
+    .setting input[type=range]:focus-visible { outline: none; }
+    .setting input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(255,255,255,0.3); }
+    /* Bottom row: frames per second on the left, Reset on the right. */
+    #settingsFoot { display: flex; align-items: center; margin-top: 2px; }
+    #fps { font-size: 12px; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; }
+    #settingsReset { display: block; margin: 0 0 0 auto; padding: 4px 0; background: none; border: none; cursor: pointer;
+      font: inherit; font-size: 12px; color: rgba(255,255,255,0.5); }
+    #settingsReset:hover { color: rgba(255,255,255,0.85); }
+    /* Online or offline: two plain buttons side by side in Settings. */
+    .modes { display: flex; padding: 2px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+    .modes button { flex: 1; padding: 6px 0; border: none; border-radius: 6px; background: none; cursor: pointer; outline: none;
+      font: inherit; font-size: 12px; color: rgba(255,255,255,0.6); -webkit-tap-highlight-color: transparent; }
+    .modes button[aria-pressed="true"] { background: rgba(255,255,255,0.16); color: #fff; }
+    .modes button:disabled { cursor: default; color: rgba(255,255,255,0.28); }
+    .modes button:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+    #settingsName { width: 100%; padding: 7px 10px; font-size: 14px; }
+    #nameNote { min-height: 15px; margin-top: 6px; font-size: 11px; color: rgba(255,255,255,0.45); }
+    #nameNote.bad { color: #ff8a80; }
+    #modeNote { min-height: 15px; margin-top: 7px; font-size: 11px; color: rgba(255,255,255,0.45); }
+    /* How many are online: bottom left. */
+    #onlineCount { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 4;
+      display: none; align-items: center; gap: 7px; padding: 6px 10px 6px 9px; pointer-events: none;
+      background: rgba(20,20,22,0.42); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; color: rgba(255,255,255,0.92);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+    #onlineCount.shown { display: flex; }
+    #onlineCount i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+    #onlineCount.online i { background: #34c759; }
+    #onlineCount span { color: rgba(255,255,255,0.55); }
+    /* Short notices, top centre. */
+    #notice { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; z-index: 6; max-width: min(420px, calc(100vw - 130px));
+      box-sizing: border-box; padding: 10px 14px; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease; text-align: center;
+      background: rgba(20,20,22,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; color: #fff;
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgba(0,0,0,0.28);
+      font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #notice.shown { opacity: 1; transform: translate(-50%, 0); }
+    /* Waiting for a place online (when it's full): your place in line, and a way to play offline now. */
+    #waiting, #lost { position: fixed; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(0,0,0,0.82);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #fff; text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #waiting.shown, #lost.shown { display: grid; }
+    #lost .label { margin-top: 0; }
+    #lostTitle { margin-top: 0; font-size: 26px; font-weight: 600; line-height: 1.2; }
+    #lost .buttons { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; width: 220px; }
+    #lost .buttons button { margin-top: 0; width: 100%; }
+    #reconnect { color: #000 !important; background: #fff !important; border-color: #fff !important; }
+    #reconnect:hover, #reconnect:focus-visible { background: rgba(255,255,255,0.85) !important; }
+    #waiting .box, #lost .box { display: flex; flex-direction: column; align-items: center; padding: 24px; max-width: 340px; }
+    #waiting .label, #lost .label { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+    #waitAhead { margin-top: 18px; font-size: 64px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+    #waitAheadText { margin-top: 10px; font-size: 15px; color: rgba(255,255,255,0.9); }
+    #waitDetail { margin-top: 18px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.5); }
+    #playOffline, #lost button { margin-top: 30px; padding: 14px 22px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.25em; text-indent: 0.25em; text-transform: uppercase;
+      color: rgba(255,255,255,0.9); background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
+    #playOffline:hover, #playOffline:focus-visible, #lostOffline:hover, #lostOffline:focus-visible { color: #000; background: #fff; border-color: #fff; }
+    /* The owner's crown, before their name (tags and chat). */
+    .crown { display: inline-block; width: 1.05em; height: 1.05em; margin: -0.2em 0.28em 0 0; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
+    /* Text chat (online only): top left. Newest at the bottom; older ones rise and fade out at the top. */
+    #chat { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 3;
+      width: min(440px, calc(100vw - 90px)); display: none; flex-direction: column; pointer-events: none;
+      font: 400 16px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+    #chat.shown { display: flex; }
+    #chatWrap { position: relative; }
+    #chatList { max-height: 240px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 5px; scrollbar-width: none; overscroll-behavior: contain; }
+    #chatList::-webkit-scrollbar { display: none; }
+    #chatList.scrolls { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 62px); mask-image: linear-gradient(to bottom, transparent 0, #000 62px); }
+    #chat.open #chatList, #chat.touch #chatList { pointer-events: auto; }
+    .chatLine { flex: none; padding: 3px 8px 4px; border-radius: 6px; background: rgba(61,64,69,0.62); word-wrap: break-word; overflow-wrap: anywhere;
+      text-shadow: 0 0 2px rgba(0,0,0,0.55), 1px 1px 1px rgba(0,0,0,0.55); -webkit-user-select: none; user-select: none; }
+    .chatLine.odd { background: rgba(31,32,36,0.66); }
+    .chatLine.system { font-style: italic; color: rgba(255,255,255,0.82); }
+    .chatLine .who { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    .chatLine .ago { color: rgba(255,255,255,0.6); }
+    #chatBelow { margin-top: 9px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    #chatRow { display: none; width: 100%; gap: 8px; pointer-events: auto; }
+    #chat.open #chatRow { display: flex; }
+    #chatInput { flex: 1; min-width: 0; box-sizing: border-box; padding: 10px 12px; outline: none; -webkit-appearance: none; appearance: none;
+      -webkit-user-select: text; user-select: text; font: inherit; color: #fff; background: rgba(13,15,18,0.72); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; }
+    #chatInput::placeholder { color: rgba(255,255,255,0.45); }
+    #chatSend, #chatOpen { flex: none; padding: 0 18px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; border-radius: 8px; font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    #chatSend { color: #1a1a1f; background: rgba(255,255,255,0.9); border: none; }
+    #chatOpen { display: none; height: 38px; color: #fff; background: rgba(15,18,23,0.55); border: 1px solid rgba(255,255,255,0.14); pointer-events: auto; }
+    #chat.touch:not(.open) #chatOpen { display: block; }
+    #chatLimit { display: none; font-size: 13px; color: #ff6b66; text-shadow: 0 1px 1px rgba(0,0,0,0.6); }
+    #chatLimit.shown { display: block; }
+    .chatHint { display: none; font-size: 14px; color: rgba(255,255,255,0.8); text-shadow: 0 0 2px rgba(0,0,0,0.55), 1px 1px 1px rgba(0,0,0,0.55); }
+    #chat:not(.touch):not(.open) #chatHint { display: block; }
+    #chat:not(.touch):not(.open).up #chatBottomHint { display: block; }
+    #chatDown { position: absolute; right: 4px; bottom: 4px; width: 40px; height: 40px; display: none; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+      background: rgba(15,18,23,0.7); pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+    #chat.touch.up #chatDown { display: grid; place-items: center; }
+    @media (pointer: coarse), (max-width: 600px) {
+      #chat { width: min(330px, calc(100vw - 90px)); font-size: 14px; }
+      #chatList { max-height: min(200px, 30vh); }
+      #chatInput { font-size: 16px; } /* (smaller makes iPhones zoom in) */
+    }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div><a id="insta" href="https://www.instagram.com/tytusstrickland/" target="_blank" rel="noopener" aria-label="Instagram: @tytusstrickland"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>@tytusstrickland</a></div>
+  <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>
+      <g stroke-width="2.6"><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.35 5.35l1.85 1.85M16.8 16.8l1.85 1.85M5.35 18.65l1.85-1.85M16.8 7.2l1.85-1.85"/></g>
+    </svg>
+  </button>
+  <div id="settingsPanel" role="dialog" aria-label="Settings" data-nosnippet>
+    <div id="settingsTabs" role="tablist"><button id="tabSettings" type="button" role="tab" aria-selected="true">Settings</button><button id="tabCharacter" type="button" role="tab" aria-selected="false">Character</button></div>
+    <div id="characterPage">
+      <div id="charStage" aria-label="Your character (drag to turn)">
+        <button id="charPrev" class="charArrow" type="button" aria-label="Previous character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="charNext" class="charArrow" type="button" aria-label="Next character"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div id="charLabel" aria-live="polite"></div>
+      <div id="charHint">Drag to turn</div>
+    </div>
+    <div id="settingsPage">
+    <div class="setting"><div class="row"><label for="settingsName">Name</label></div>
+      <input id="settingsName" class="name" type="text" maxlength="16" placeholder="No name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <div id="nameNote" aria-live="polite"></div></div>
+    <div class="setting"><div class="row"><label id="modeLabel">Server</label></div>
+      <div class="modes" role="group" aria-labelledby="modeLabel">
+        <button id="modeOnline" type="button" aria-pressed="false">Online</button><button id="modeOffline" type="button" aria-pressed="false">Offline</button>
+      </div>
+      <div id="modeNote" aria-live="polite"></div></div>
+    <div class="setting" id="chatSetting" style="display:none"><div class="row"><label id="chatLabel">Chat</label></div>
+      <div class="modes" role="group" aria-labelledby="chatLabel">
+        <button id="chatOn" type="button" aria-pressed="true">On</button><button id="chatOff" type="button" aria-pressed="false">Off</button>
+      </div></div>
+    <div class="setting"><div class="row"><label for="fov">Field of view</label><output id="fovValue" for="fov"></output></div>
+      <input id="fov" type="range" min="50" max="110" step="1"></div>
+    <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
+      <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
+    <div id="settingsFoot"><span id="fps" aria-live="off"></span><button id="settingsReset" type="button">Reset to defaults</button></div>
+    </div>
+  </div>
+  <div id="chat" data-nosnippet>
+    <div id="chatWrap"><div id="chatList" role="log" aria-live="polite" aria-label="Chat"></div>
+      <button id="chatDown" type="button" aria-label="Scroll to the newest message"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
+    <div id="chatBelow">
+      <div id="chatRow"><input id="chatInput" type="text" maxlength="225" placeholder="Say something..." aria-label="Chat message" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button id="chatSend" type="button">Send</button></div>
+      <div id="chatLimit">That's the most a message can hold (225 characters).</div>
+      <button id="chatOpen" type="button">Chat</button>
+      <div id="chatHint" class="chatHint">Press Enter to chat</div>
+      <div id="chatBottomHint" class="chatHint">V &nbsp;scroll to bottom</div>
+    </div>
+  </div>
+  <div id="onlineCount" aria-live="polite" data-nosnippet><i></i><b id="onlineText"></b><span id="onlineMode"></span></div>
+  <div id="notice" role="status" aria-live="polite" data-nosnippet></div>
+  <div id="connecting" data-nosnippet><div class="dots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div>
+  <div id="waiting" role="dialog" aria-label="Waiting for a place online" data-nosnippet>
+    <div class="box">
+      <div class="label">Online is full</div>
+      <div id="waitAhead" aria-live="polite">–</div>
+      <div id="waitAheadText">players ahead of you</div>
+      <div id="waitDetail">You'll join automatically when it's your turn.</div>
+      <button id="playOffline" type="button">Play offline now</button>
+    </div>
+  </div>
+  <div id="lost" role="dialog" aria-label="Lost connection" data-nosnippet>
+    <div class="box">
+      <div id="lostTitle">You lost connection</div>
+      <div class="buttons">
+        <button id="reconnect" type="button">Reconnect</button>
+        <button id="lostOffline" type="button">Play offline</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Phones (Safari) can refuse to restart sound when you come back to the page; that's not
+    // fatal, so try again on the next touch instead of stopping the game.
+    (function () {
+      var contexts = [];
+      ["AudioContext", "webkitAudioContext"].forEach(function (name) {
+        var Original = window[name];
+        if (!Original) return;
+        var Tracked = function () {
+          var ctx = new (Function.prototype.bind.apply(Original, [null].concat([].slice.call(arguments))))();
+          contexts.push(ctx);
+          return ctx;
+        };
+        Tracked.prototype = Original.prototype;
+        window[name] = Tracked;
+      });
+      function resumeAll() {
+        contexts.forEach(function (ctx) {
+          if (ctx.state === "running" || ctx.state === "closed") return;
+          try { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+        });
+      }
+      ["touchend", "click", "keydown"].forEach(function (t) { window.addEventListener(t, resumeAll, true); });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(resumeAll, 300); });
+      function isAudioError(x) {
+        var text = String((x && (x.message || x.reason && x.reason.message || x.reason)) || x || "");
+        return /audio device|AudioContext|InvalidStateError/i.test(text) && /audio/i.test(text);
+      }
+      function swallow(e) { if (isAudioError(e) || isAudioError(e.error)) { e.preventDefault(); e.stopImmediatePropagation(); resumeAll(); } }
+      window.addEventListener("error", swallow, true);
+      window.addEventListener("unhandledrejection", swallow, true);
+      // iPhone: play sound even with the silent switch on.
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    })();
+
+    // Browsers refuse to capture the mouse until the player has clicked; the page asks again on
+    // the next click, so a refusal is harmless. Catch it so Safari doesn't show an error.
+    (function () {
+      var proto = Element.prototype, request = proto.requestPointerLock;
+      if (!request) return;
+      proto.requestPointerLock = function () {
+        try {
+          var result = request.apply(this, arguments);
+          if (result && typeof result.catch === "function") result.catch(function () {});
+          return result;
+        } catch (e) { return undefined; }
+      };
+    })();
+
+    var canvas = document.getElementById("unity-canvas");
+    var loading = document.getElementById("loading");
+    var fill = document.getElementById("fill");
+    var enter = document.getElementById("enter");
+
+    // Phone or tablet (a finger is the main pointer): the game shows a joystick.
+    window.isMobileDevice = function () {
+      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      var ua = navigator.userAgent || "";
+      var iPadAsMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+      return coarse || /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || iPadAsMac;
+    };
+
+    // Which pictures file to load: the phones' one (ASTC) where the graphics chip reads it,
+    // otherwise the computers' one (DXT). See WebsiteBuilder.cs.
+    window.astcPictures = (function () {
+      try {
+        var gl = document.createElement("canvas").getContext("webgl2");
+        return !!(gl && gl.getExtension("WEBGL_compressed_texture_astc") && !gl.getExtension("WEBGL_compressed_texture_s3tc"));
+      } catch (e) { return false; }
+    })();
+
+    var config = {
+      arguments: [],
+      dataUrl: window.astcPictures ? "Build/7a6f341241a7bdee64782fb0abab08d9.data.unityweb" : "Build/a443ee2a73441b4b872783e916c70926.data.unityweb",
+      frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
+      codeUrl: "Build/9996018f7f48a5c02f88ddb81f40811d.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Tytus Strickland",
+      productName: "Play Your Comment",
+      productVersion: "0.1.0",
+      matchWebGLToCanvasSize: true,
+      // Very sharp phone screens are capped so phones don't draw far more pixels than needed.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      // Errors and warnings go to the browser console only, never on screen.
+      showBanner: function (msg, type) { console[type === "error" ? "error" : "warn"](msg); },
+      // The browser's storage (IndexedDB) can fail or be closed under the game, above all inside
+      // Instagram's browser. The game doesn't need it (settings live in the page), so that one kind
+      // of error is ignored instead of stopping everything with a pop-up.
+      errorHandler: function (message) {
+        if (/IDBDatabase|IndexedDB|IDBFS|database connection is closing/i.test(String(message))) {
+          console.warn("Ignored a storage error:", message);
+          return true;
+        }
+        return false;
+      }
+    };
+
+    // Until Enter is pressed nothing reaches the game: no keys, clicks or touches. (Added before
+    // the game loads, so these run before any of the game's own listeners.)
+    var ready = false, entered = false;
+    window.gameCovered = true; // read by the game (WebPage.jslib)
+    ["keydown", "keyup", "keypress", "mousedown", "mouseup", "mousemove", "click", "dblclick", "contextmenu",
+     "wheel", "touchstart", "touchmove", "touchend", "touchcancel", "pointerdown", "pointerup", "pointermove"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        // Typing in a name box (here or in Settings) goes only to the box, never to the game,
+        // so the game can't swallow the letters (this runs before any of the game's listeners).
+        if (type.indexOf("key") === 0 && e.target && e.target.matches && e.target.matches("input.name, #chatInput")) {
+          e.stopImmediatePropagation();
+          if (e.target.id === "chatInput") {
+            if (type === "keydown" && e.key === "Enter") { e.preventDefault(); if (!e.isComposing) window.sendChat(); }
+            else if (type === "keydown" && e.key === "Escape") { e.preventDefault(); window.closeChat(); }
+            return;
+          }
+          if (type === "keydown" && e.key === "Enter") {
+            e.preventDefault();
+            if (e.target.id === "nameInput") { if (ready && !entered) enterGame(); }
+            else if (window.saveSettingsName) { window.saveSettingsName(); e.target.blur(); }
+          }
+          return;
+        }
+        if (entered && !holding) return; // (after Enter, still blocked until you're connected)
+        if (e.target && e.target.closest && e.target.closest("#enter")) return;
+        var typing = e.target && e.target.id === "nameInput";
+        if (type === "keydown" && (e.key === "Enter" || (e.key === " " && !typing))) { e.stopImmediatePropagation(); if (ready) { e.preventDefault(); enterGame(); } return; }
+        e.stopImmediatePropagation();
+      }, { capture: true, passive: false });
+    });
+
+    // The game calls this once its first picture is drawn: the loading bar becomes Enter.
+    window.hideLoading = function () {
+      if (ready) return;
+      ready = true;
+      loading.classList.add("ready");
+      // (On computers the name box is ready to type in; phones wait for a tap, so no keyboard pops up.)
+      if (!window.isMobileDevice() && !nameInput.value) setTimeout(function () { nameInput.focus({ preventScroll: true }); }, 50);
+    };
+
+    // Computers look around with the mouse; browsers only allow capturing it during a click.
+    // (Escape lets go of it, so the settings button can be clicked.)
+    function capturePointer() {
+      if (window.isMobileDevice() || settingsOpen || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+      try { var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
+    canvas.addEventListener("mousedown", function (e) { if (entered && e.button === 0) capturePointer(); }, true);
+
+    // Settings (top right): field of view and look sensitivity, remembered in this browser and
+    // passed to the game (Player.SetFieldOfView / SetSensitivity).
+    // Phones start wider (90°), computers at 70°; sensitivity starts at 1 on both.
+    var DEFAULTS = { fov: window.isMobileDevice() ? 90 : 70, sensitivity: 1 };
+    var settingsButton = document.getElementById("settingsButton"), settingsPanel = document.getElementById("settingsPanel");
+    var fovInput = document.getElementById("fov"), sensInput = document.getElementById("sensitivity");
+    var settingsOpen = false;
+    function loadSetting(key, fallback) {
+      var v = NaN;
+      try { v = parseFloat(localStorage.getItem("pyc." + key)); } catch (e) {}
+      return isNaN(v) ? fallback : v;
+    }
+    function showValues() {
+      document.getElementById("fovValue").textContent = Math.round(fovInput.value) + "°";
+      document.getElementById("sensitivityValue").textContent = Number(sensInput.value).toFixed(2);
+    }
+    function sendSettings() {
+      if (!window.unityGame) return;
+      try {
+        window.unityGame.SendMessage("Player", "SetFieldOfView", Number(fovInput.value));
+        window.unityGame.SendMessage("Player", "SetSensitivity", Number(sensInput.value));
+        window.unityGame.SendMessage("Player", "SetCharacter", character);
+      } catch (e) {}
+    }
+
+    // Your character (Settings' Character tab). The one you pick is remembered here. Until you
+    // pick one: a random one each visit, or for the owner (signed in with their private link)
+    // the suit, the first of their own special ones (the last ones; theirs to keep or change).
+    var CHARACTERS = 11; // (CharacterBody.Characters, without the owner's: CharacterBody.OwnerSkin = 11)
+    var OWNER_CHARACTERS = 2; // the owner's own: the suit, then SWAT
+    var hasOwnerLink = false;
+    try { hasOwnerLink = !!localStorage.getItem("pyc.owner") || /[#&]owner=/.test(location.hash); } catch (e) {}
+    var pageIsOwner = hasOwnerLink; // (the game itself only allows the suit once the owner is proved)
+    var character = loadSetting("skin", NaN);
+    if (!(character >= 0 && character < CHARACTERS + OWNER_CHARACTERS && character === Math.floor(character)) || (character >= CHARACTERS && !hasOwnerLink))
+      character = hasOwnerLink ? CHARACTERS : Math.floor(Math.random() * CHARACTERS);
+    var charStage = document.getElementById("charStage"), charLabel = document.getElementById("charLabel");
+    var characterTab = false;
+    function characterCount() { return CHARACTERS + (pageIsOwner ? OWNER_CHARACTERS : 0); }
+    function showCharacter() {
+      var n = characterCount();
+      if (character >= CHARACTERS && !pageIsOwner) { charLabel.textContent = "Character"; return; }
+      charLabel.textContent = (character + 1) + " of " + n;
+      if (character >= CHARACTERS) charLabel.insertAdjacentHTML("afterbegin", CROWN_SVG); // the owner's own
+    }
+    function stepCharacter(d) {
+      var n = characterCount();
+      character = ((character + d) % n + n) % n;
+      try { localStorage.setItem("pyc.skin", String(character)); } catch (e) {}
+      showCharacter();
+      if (window.unityGame) try { window.unityGame.SendMessage("Player", "SetCharacter", character); } catch (e) {}
+    }
+    document.getElementById("charPrev").addEventListener("click", function () { stepCharacter(-1); });
+    document.getElementById("charNext").addEventListener("click", function () { stepCharacter(1); });
+    window.ownerProved = function () { pageIsOwner = true; showCharacter(); };
+    // The game draws the character right under the stage: tell it where the stage is.
+    function placePreview() {
+      if (!window.unityGame) return;
+      if (!(settingsOpen && characterTab)) { try { window.unityGame.SendMessage("Player", "PreviewHide"); } catch (e) {} return; }
+      var r = charStage.getBoundingClientRect(), p = settingsPanel.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      if (!c.width || !c.height) return;
+      function fractions(b) { return [(b.left - c.left) / c.width, (b.top - c.top) / c.height, b.width / c.width, b.height / c.height]; }
+      var rect = fractions(r).concat(fractions(p)).map(function (v) { return v.toFixed(4); }).concat([c.width.toFixed(1)]).join(",");
+      try { window.unityGame.SendMessage("Player", "PreviewShow", rect); } catch (e) {}
+    }
+    window.addEventListener("resize", function () { if (settingsOpen && characterTab) setTimeout(placePreview, 50); });
+    function showTab(isCharacter) {
+      characterTab = isCharacter;
+      settingsPanel.classList.toggle("character", isCharacter);
+      document.getElementById("tabSettings").setAttribute("aria-selected", isCharacter ? "false" : "true");
+      document.getElementById("tabCharacter").setAttribute("aria-selected", isCharacter ? "true" : "false");
+      showCharacter();
+      placePreview();
+    }
+    document.getElementById("tabSettings").addEventListener("click", function () { showTab(false); });
+    document.getElementById("tabCharacter").addEventListener("click", function () { showTab(true); });
+    // Drag on the stage (mouse or finger) to turn it around.
+    var dragX = null;
+    charStage.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".charArrow")) return;
+      dragX = e.clientX;
+      try { charStage.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    charStage.addEventListener("pointermove", function (e) {
+      if (dragX === null) return;
+      var dx = e.clientX - dragX; dragX = e.clientX;
+      if (dx && window.unityGame) try { window.unityGame.SendMessage("Player", "PreviewTurn", dx); } catch (err) {}
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (t) { charStage.addEventListener(t, function () { dragX = null; }); });
+    function saveSettings() {
+      try { localStorage.setItem("pyc.fov", fovInput.value); localStorage.setItem("pyc.sensitivity", sensInput.value); } catch (e) {}
+      showValues();
+      sendSettings();
+    }
+    fovInput.value = loadSetting("fov", DEFAULTS.fov);
+    sensInput.value = loadSetting("sensitivity", DEFAULTS.sensitivity);
+    showValues();
+    fovInput.addEventListener("input", saveSettings);
+    sensInput.addEventListener("input", saveSettings);
+    document.getElementById("settingsReset").addEventListener("click", function () {
+      fovInput.value = DEFAULTS.fov; sensInput.value = DEFAULTS.sensitivity; saveSettings();
+    });
+    // Frames per second, counted from the browser's own frames (the game draws one per frame),
+    // only while Settings is open.
+    var fpsText = document.getElementById("fps"), fpsRunning = false;
+    function countFps() {
+      if (fpsRunning) return;
+      fpsRunning = true; fpsText.textContent = "FPS \u2013";
+      var frames = 0, since = performance.now();
+      (function tick(now) {
+        if (!settingsOpen) { fpsRunning = false; return; }
+        frames++;
+        if (now - since >= 500) { fpsText.textContent = "FPS " + Math.round(frames * 1000 / (now - since)); frames = 0; since = now; }
+        requestAnimationFrame(tick);
+      })(since);
+    }
+    function setSettingsOpen(open) {
+      settingsOpen = open;
+      settingsPanel.classList.toggle("open", open);
+      settingsButton.setAttribute("aria-expanded", open ? "true" : "false");
+      placePreview();
+      if (open) countFps();
+      if (open) { if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {} }
+      else { settingsButton.blur(); canvas.focus({ preventScroll: true }); }
+    }
+    settingsButton.addEventListener("click", function () { setSettingsOpen(!settingsOpen); });
+    // While it's open the game doesn't move or look around; Escape or a click outside closes it.
+    ["keydown", "keyup", "keypress", "mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!settingsOpen) return;
+        var inside = e.target && e.target.closest && e.target.closest("#settingsPanel, #settingsButton");
+        if (type === "keydown" && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
+        if (inside) return; // (the panel and button keep their own clicks from the game, below)
+        e.stopImmediatePropagation();
+        if (type === "mousedown" || type === "touchstart") { e.preventDefault(); setSettingsOpen(false); }
+      }, { capture: true, passive: false });
+    });
+    // Clicks and touches inside the panel work its controls but never reach the game.
+    ["mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      settingsPanel.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+    // Arrow keys on a slider move the slider, not you.
+    ["keydown", "keyup", "keypress"].forEach(function (type) {
+      settingsPanel.addEventListener(type, function (e) { if (e.key !== "Escape") e.stopPropagation(); });
+    });
+    // Touches and clicks on the button itself never reach the game.
+    ["mousedown", "touchstart", "pointerdown"].forEach(function (type) {
+      settingsButton.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+
+    // Testing only, and only on this computer: a separate test room for test players
+    // (?testroom=N), optionally with a smaller limit (?testmax=N), with its own waiting line.
+    // The real site ignores these.
+    if (/^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/.test(location.hostname)) { // (this computer, or a phone on the same Wi-Fi)
+      var params = new URLSearchParams(location.search);
+      window.testRoom = parseInt(params.get("testroom"), 10) || 0;
+      window.testMaxPlayers = parseInt(params.get("testmax"), 10) || 0;
+    }
+
+    // Online or offline (Online.cs). The game reports its state; the page asks it to join when
+    // you press Enter, and to switch from Settings. Online can't be picked from Settings while
+    // the online server is full.
+    var online = { mode: "connecting", count: -1, max: 0 };
+    var joining = false; // asked the game to join; waiting for how it went
+    var wantOnline = false; // you want to be online (Enter, or Settings' Online), not offline
+    var onlineCount = document.getElementById("onlineCount"), onlineText = document.getElementById("onlineText"), onlineMode = document.getElementById("onlineMode");
+    var modeOnline = document.getElementById("modeOnline"), modeOffline = document.getElementById("modeOffline"), modeNote = document.getElementById("modeNote");
+    function showOnline() {
+      var full = online.max > 0 && online.count >= online.max;
+      onlineCount.classList.toggle("online", online.mode === "online");
+      onlineText.textContent = online.count >= 0 ? online.count + " online" : (online.mode === "connecting" ? "Connecting…" : "Offline");
+      onlineMode.textContent = online.mode === "offline" && online.count >= 0 ? "· You're offline" : "";
+      onlineMode.style.display = onlineMode.textContent ? "" : "none";
+      modeOnline.setAttribute("aria-pressed", online.mode !== "offline" ? "true" : "false");
+      modeOffline.setAttribute("aria-pressed", online.mode === "offline" ? "true" : "false");
+      modeOnline.disabled = online.mode === "connecting" || (online.mode === "offline" && full);
+      modeOffline.disabled = online.mode === "connecting";
+      modeNote.textContent = online.mode === "connecting" ? "Connecting…"
+        : online.mode === "online" ? "Playing with everyone online."
+        : full ? "Online is full (" + online.max + " players). Try again soon."
+        : "Playing on your own.";
+      document.getElementById("chatSetting").style.display = online.mode === "online" ? "" : "none";
+      if (window.showChat) window.showChat();
+      if (window.ownerPoll) window.ownerPoll();
+    }
+    window.onlineState = function (mode, count, max) {
+      var was = online.mode;
+      online = { mode: mode, count: count, max: max };
+      if (joining && mode !== "connecting" && (was === "connecting" || mode === "online")) {
+        joining = false;
+        if (mode === "online" && !wantOnline) {
+          askMode("offline"); // got in just as you chose to play offline
+        } else if (mode === "online") {
+          if (waitingShown) showNotice("You're in. You're playing online now.");
+          leaveLine();
+          hideWaiting();
+        } else if (wantOnline && count >= max && max > 0 && !line.id) {
+          joinLine(); // full: wait in line for a place
+        }
+        doneConnecting(); // (connected, in line, or playing offline: either way, into the world)
+      }
+      showOnline();
+      if (waitingShown) showWaitDetail();
+    };
+    function askMode(mode) {
+      // (Enter can come a moment before the game has finished starting up.)
+      if (!window.unityGame) { setTimeout(function () { askMode(mode); }, 250); return; }
+      try { window.unityGame.SendMessage("Online", "SetMode", mode); } catch (e) {}
+    }
+    function askJoin() { joining = true; askMode("join"); }
+    // Settings' Online respects the line too: if people are waiting, you wait with them.
+    modeOnline.addEventListener("click", function () {
+      if (online.mode !== "offline") return;
+      setSettingsOpen(false);
+      showConnecting();
+      checkLineThenJoin();
+    });
+
+    // While joining the online world you don't play yet: after Enter the black screen stays up
+    // with three dots in place of the button; from Settings the same dots cover the world.
+    var holding = false, holdTimer = null, connectingShown = false;
+    var connectingEl = document.getElementById("connecting");
+    function showConnecting() {
+      connectingShown = true;
+      connectingEl.classList.add("shown");
+      if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(doneConnecting, 20000); // never wait forever
+    }
+    function doneConnecting() {
+      clearTimeout(holdTimer);
+      if (connectingShown) { connectingShown = false; connectingEl.classList.remove("shown"); canvas.focus({ preventScroll: true }); }
+      finishEntering();
+    }
+    function finishEntering() {
+      if (!holding) return;
+      holding = false;
+      settingsButton.classList.add("shown");
+      onlineCount.classList.add("shown");
+      window.gameCovered = false;
+      window.showChat();
+      loading.style.opacity = "0";
+      loading.style.pointerEvents = "none";
+      setTimeout(function () { if (loading.parentNode) loading.remove(); }, 450);
+      canvas.focus({ preventScroll: true });
+    }
+    modeOffline.addEventListener("click", function () { if (online.mode === "online") { wantOnline = false; askMode("offline"); } });
+    showOnline();
+
+    // ---- The waiting line (only while online is full) ----
+    // Kept in this game's own Firebase database (project "play-your-comment"). Each waiting
+    // player signs in anonymously (no name, email or anything else: just a random account id
+    // Firebase makes) and their place is stored under that id: when they joined the line (t)
+    // and when they were last there (s, refreshed every few seconds). The database's rules
+    // (Firebase/database.rules.json) let only you write or remove your own place, fix t to the
+    // server's clock (no cutting in), and let anyone tidy away a place that's been dead a minute.
+    var DB_URL = "https://play-your-comment-default-rtdb.firebaseio.com/";
+    var LINE_URL = DB_URL + (window.testRoom ? "test" + window.testRoom : "queue");
+    // Firebase's web key is public by design (it names the project; the rules do the protecting).
+    var FIREBASE_KEY = "AIzaSyAlJN_aOiK7Cqiayasctzl1tl32QxLN54w";
+    var STALE = 25000; // someone not seen for this long isn't counted (their tab closed or slept)
+    var line = { id: null, t: 0, offset: 0, timer: null, tryAt: 0 };
+    var waiting = document.getElementById("waiting"), waitAhead = document.getElementById("waitAhead");
+    var waitAheadText = document.getElementById("waitAheadText"), waitDetail = document.getElementById("waitDetail");
+    var waitingShown = false;
+    var SERVER_TIME = { ".sv": "timestamp" };
+
+    // Anonymous sign-in, kept between visits (so you're the same account next time).
+    var auth = { uid: null, token: null, expires: 0, pending: null };
+    function postJSON(url, body, form) {
+      return fetch(url, form
+        ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
+    }
+    function signIn() {
+      if (auth.token && Date.now() < auth.expires) return Promise.resolve(auth);
+      if (auth.pending) return auth.pending;
+      var saved = null;
+      try { saved = localStorage.getItem("pyc.lineAuth"); } catch (e) {}
+      var got = function (uid, token, refresh, seconds) {
+        auth.uid = uid; auth.token = token; auth.expires = Date.now() + (parseInt(seconds, 10) - 300) * 1000;
+        try { localStorage.setItem("pyc.lineAuth", refresh); } catch (e) {}
+        auth.pending = null;
+        return auth;
+      };
+      var fresh = function () {
+        return postJSON("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FIREBASE_KEY, { returnSecureToken: true })
+          .then(function (d) { return got(d.localId, d.idToken, d.refreshToken, d.expiresIn); });
+      };
+      auth.pending = (saved
+        ? postJSON("https://securetoken.googleapis.com/v1/token?key=" + FIREBASE_KEY,
+            "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved), true)
+            .then(function (d) { return got(d.user_id, d.id_token, d.refresh_token, d.expires_in); }, fresh)
+        : fresh()).catch(function (e) { auth.pending = null; return Promise.reject(e); });
+      return auth.pending;
+    }
+    function lineFetch(path, options) {
+      var url = LINE_URL + path + ".json" + (auth.token ? "?auth=" + encodeURIComponent(auth.token) : "");
+      return fetch(url, options).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); });
+    }
+    // On Enter (and Settings' Online): straight in if nobody's waiting, otherwise into the line.
+    function checkLineThenJoin() {
+      wantOnline = true;
+      lineFetch("").then(function (all) {
+        var now = Date.now(), waitingNow = 0;
+        Object.keys(all || {}).forEach(function (id) { var e = all[id]; if (e && typeof e.s === "number" && e.s >= now - STALE) waitingNow++; });
+        if (waitingNow > 0) joinLine(); else askJoin();
+      }).catch(function () { askJoin(); });
+    }
+    function joinLine() {
+      showWaiting();
+      if (line.id || line.joiningLine) return;
+      line.joiningLine = true;
+      var place = { method: "PUT", body: JSON.stringify({ t: SERVER_TIME, s: SERVER_TIME }) };
+      signIn().then(function () {
+        // (A place left over from an earlier visit is cleared first, so you join at the back.)
+        return lineFetch("/" + auth.uid, place).catch(function () {
+          return lineFetch("/" + auth.uid, { method: "DELETE" }).then(function () { return lineFetch("/" + auth.uid, place); });
+        });
+      }).then(function (e) {
+        line.joiningLine = false;
+        if (!waitingShown) { lineFetch("/" + auth.uid, { method: "DELETE" }).catch(function () {}); return; } // left meanwhile
+        line.id = auth.uid;
+        line.t = e.t;
+        line.offset = e.t - Date.now();
+        clearInterval(line.timer);
+        line.timer = setInterval(tickLine, 4000);
+        tickLine();
+      }).catch(function () {
+        line.joiningLine = false;
+        line.id = null;
+        hideWaiting();
+        showNotice("Online is full, so you're playing offline. You can switch back in Settings when there's room.");
+      });
+    }
+    function tickLine() {
+      if (!line.id || !line.t) return;
+      var id = line.id;
+      signIn().then(function () {
+        return lineFetch("/" + id, { method: "PATCH", body: JSON.stringify({ s: SERVER_TIME }) });
+      }).then(function (e) {
+        line.offset = e.s - Date.now();
+        return lineFetch("");
+      }).then(function (all) {
+        if (line.id !== id) return;
+        var now = Date.now() + line.offset, ahead = 0;
+        Object.keys(all || {}).forEach(function (other) {
+          var e = all[other];
+          if (!e || typeof e.s !== "number" || typeof e.t !== "number") return;
+          // Long gone (a closed tab): tidy their place away.
+          if (e.s < now - 60000) { lineFetch("/" + encodeURIComponent(other), { method: "DELETE" }).catch(function () {}); return; }
+          if (other !== id && e.s >= now - STALE && (e.t < line.t || (e.t === line.t && other < id))) ahead++;
+        });
+        showAhead(ahead);
+        // Your turn: try to get in (again every few seconds until a place opens).
+        if (ahead === 0 && !joining && online.mode === "offline" && Date.now() >= line.tryAt) {
+          line.tryAt = Date.now() + 5000;
+          askJoin();
+        }
+      }).catch(function (status) {
+        // Your place was cleared (the page slept a long time): take a new one at the back.
+        if (line.id === id && (status === 401 || status === 403)) {
+          clearInterval(line.timer);
+          line.id = null; line.t = 0;
+          joinLine();
+        }
+      });
+    }
+    function leaveLine() {
+      clearInterval(line.timer);
+      if (line.id) fetch(LINE_URL + "/" + line.id + ".json?auth=" + encodeURIComponent(auth.token || ""), { method: "DELETE", keepalive: true }).catch(function () {});
+      line.id = null; line.t = 0;
+    }
+    window.addEventListener("pagehide", leaveLine);
+    function showAhead(n) {
+      waitAhead.textContent = n === 0 ? "Next" : String(n);
+      waitAheadText.textContent = n === 0 ? "You're next in line" : n === 1 ? "player ahead of you" : "players ahead of you";
+      showWaitDetail();
+    }
+    function showWaitDetail() {
+      var playing = online.max > 0 && online.count >= 0 ? Math.min(online.count, online.max) + " of " + online.max + " playing online. " : "";
+      waitDetail.textContent = playing + "You'll join automatically when it's your turn.";
+    }
+    function showWaiting() {
+      doneConnecting(); // the line shows over the world instead
+      if (waitingShown) return;
+      waitingShown = true;
+      waitAhead.textContent = "–";
+      waitAheadText.textContent = "players ahead of you";
+      showWaitDetail();
+      waiting.classList.add("shown");
+      if (settingsOpen) setSettingsOpen(false);
+      if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
+      document.getElementById("playOffline").focus({ preventScroll: true });
+    }
+    function hideWaiting() {
+      if (!waitingShown) return;
+      waitingShown = false;
+      waiting.classList.remove("shown");
+      canvas.focus({ preventScroll: true });
+    }
+    document.getElementById("playOffline").addEventListener("click", function () {
+      wantOnline = false;
+      leaveLine();
+      hideWaiting();
+      showNotice("You're playing offline. You can switch to online in Settings when there's room.");
+    });
+    // While waiting, the game behind doesn't move or look around.
+    ["keydown", "keyup", "keypress", "mousedown", "mouseup", "mousemove", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "pointermove"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!waitingShown && !connectingShown && !lostShown) return;
+        if (type.indexOf("key") === 0) { if (lostShown && e.key === "Enter" && type === "keydown") reconnect(); e.stopImmediatePropagation(); return; }
+        if (e.target && e.target.closest && e.target.closest("#waiting, #lost")) return;
+        e.stopImmediatePropagation();
+      }, { capture: true, passive: false });
+      waiting.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+
+    // ---- Lost connection (or away too long): back online, or play offline? ----
+    var lostShown = false, lostEl = document.getElementById("lost");
+    window.lostConnection = function (why) {
+      wantOnline = false;
+      joining = false;
+      document.getElementById("lostTitle").textContent = why === "away" ? "You were away for a while" : "You lost connection";
+      if (settingsOpen) setSettingsOpen(false);
+      if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
+      lostShown = true;
+      lostEl.classList.add("shown");
+      document.getElementById("reconnect").focus({ preventScroll: true });
+    };
+    function hideLost() {
+      if (!lostShown) return;
+      lostShown = false;
+      lostEl.classList.remove("shown");
+      canvas.focus({ preventScroll: true });
+    }
+    function reconnect() {
+      hideLost();
+      capturePointer();
+      showConnecting();
+      checkLineThenJoin(); // straight back in, or into the line if it's full now
+    }
+    document.getElementById("reconnect").addEventListener("click", reconnect);
+    document.getElementById("lostOffline").addEventListener("click", function () { hideLost(); capturePointer(); });
+
+    var noticeTimer = null, notice = document.getElementById("notice");
+    window.showNotice = function (text) {
+      notice.textContent = text;
+      notice.classList.add("shown");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(function () { notice.classList.remove("shown"); }, 6000);
+    };
+
+    // ---- Your name: asked for on the first screen, changeable in Settings, remembered here ----
+    // The game decides what's allowed (NameRules.cs) and every other player's game checks it again.
+    var nameInput = document.getElementById("nameInput"), nameError = document.getElementById("nameError");
+    var settingsName = document.getElementById("settingsName"), nameNote = document.getElementById("nameNote");
+    function savedName() { try { return localStorage.getItem("pyc.name") || ""; } catch (e) { return ""; } }
+    nameInput.value = settingsName.value = savedName();
+    // Asks the game: the cleaned name if it's allowed and now yours, "" if not (or null if the game can't answer).
+    function useName(raw) {
+      if (!window.unityGame) return null;
+      window.nameChecked = null;
+      try { window.unityGame.SendMessage("Online", "SetName", String(raw).slice(0, 64)); } catch (e) { return null; }
+      return window.nameChecked;
+    }
+    function keepName(name) {
+      try { localStorage.setItem("pyc.name", name); } catch (e) {}
+      nameInput.value = settingsName.value = name;
+    }
+    nameInput.addEventListener("input", function () { nameError.textContent = ""; });
+    nameInput.addEventListener("focus", function () { nameError.textContent = ""; });
+    function saveSettingsName() {
+      var raw = settingsName.value.trim();
+      var name = useName(raw);
+      if (name === null) return;
+      if (!raw) name = "";
+      else if (name === "#taken") { nameNote.textContent = "That name is taken."; nameNote.className = "bad"; return; }
+      else if (!name) { nameNote.textContent = "That name isn't allowed. Try another."; nameNote.className = "bad"; return; }
+      keepName(name);
+      nameNote.textContent = name ? "Saved. Others see: " + name : "No name: others won't see a name tag over you."; nameNote.className = "";
+    }
+    settingsName.addEventListener("change", saveSettingsName);
+    window.saveSettingsName = saveSettingsName; // (Enter in the box: handled by the key guard at the top)
+    settingsName.addEventListener("input", function () { nameNote.textContent = ""; nameNote.className = ""; });
+
+    // ---- Name tags over other players (the game says where; names are only ever plain text) ----
+    var tagsLayer = document.getElementById("tags"), tagEls = {}, tagNames = {};
+    // A small gold crown (before the owner's name).
+    var CROWN_SVG = '<svg class="crown" viewBox="0 0 24 24" aria-label="crown"><path fill="#f3c33c" stroke="#8a6512" stroke-width="1.1" stroke-linejoin="round" d="M3.2 8.2l4.6 4.1L12 4.6l4.2 7.7 4.6-4.1-1.7 10H4.9z"/><path fill="#d9a521" stroke="#8a6512" stroke-width="1.1" d="M4.9 18.2h14.2v2.3H4.9z"/></svg>';
+    // Fills an element with a name (plain text), with the crown if it starts with \u0001.
+    function setName(el, name) {
+      var crown = name.charAt(0) === "\u0001";
+      el.textContent = crown ? name.slice(1) : name;
+      if (crown) el.insertAdjacentHTML("afterbegin", CROWN_SVG);
+    }
+    window.tagName = function (id, name) {
+      tagNames[id] = name;
+      if (tagEls[id]) setName(tagEls[id], name);
+    };
+    window.showTags = function (data, count) {
+      var w = canvas.clientWidth, h = canvas.clientHeight, seen = {};
+      for (var i = 0; i < count; i++) {
+        var id = data[i * 4] | 0, x = data[i * 4 + 1] * w, y = (1 - data[i * 4 + 2]) * h, dist = data[i * 4 + 3];
+        var el = tagEls[id];
+        if (!el) {
+          el = tagEls[id] = document.createElement("div");
+          el.className = "tag";
+          setName(el, tagNames[id] || "");
+          tagsLayer.appendChild(el);
+        }
+        var scale = Math.max(0.55, Math.min(1.15, 6 / Math.max(dist, 1)));
+        var fade = dist > 40 ? Math.max(0, 1 - (dist - 40) / 20) : 1;
+        el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%) scale(" + scale.toFixed(3) + ")";
+        el.style.opacity = fade.toFixed(2);
+        el.style.display = "";
+        seen[id] = true;
+      }
+      for (var key in tagEls) if (!seen[key]) { tagEls[key].remove(); delete tagEls[key]; }
+    };
+
+    // ---- Text chat (online only; the same as the Glass Room's). The game sends the lines
+    // (Chat.cs); this shows them, always as plain text. ----
+    var chatEl = document.getElementById("chat"), chatList = document.getElementById("chatList");
+    var chatInput = document.getElementById("chatInput"), chatLimit = document.getElementById("chatLimit");
+    var chatOnBtn = document.getElementById("chatOn"), chatOffBtn = document.getElementById("chatOff");
+    var chatLines = [], chatOpen = false, chatOn = true, chatCount = 0, chatSticky = true;
+    var touchChat = window.isMobileDevice();
+    chatEl.classList.toggle("touch", touchChat);
+    try { chatOn = localStorage.getItem("pyc.chat") !== "0"; } catch (e) {}
+    function chatAvailable() { return chatOn && online.mode === "online" && entered && !holding; }
+    window.showChat = function () {
+      var shown = chatAvailable();
+      chatEl.classList.toggle("shown", shown);
+      if (!shown && chatOpen) window.closeChat();
+      chatOnBtn.setAttribute("aria-pressed", chatOn ? "true" : "false");
+      chatOffBtn.setAttribute("aria-pressed", chatOn ? "false" : "true");
+    };
+    function setChatOn(on) {
+      chatOn = on;
+      try { localStorage.setItem("pyc.chat", on ? "1" : "0"); } catch (e) {}
+      if (window.unityGame) try { window.unityGame.SendMessage("Online", "SetChat", on ? "1" : "0"); } catch (e) {}
+      window.showChat();
+    }
+    chatOnBtn.addEventListener("click", function () { setChatOn(true); });
+    chatOffBtn.addEventListener("click", function () { setChatOn(false); });
+    // When it was said, from a minute on: [5m ago], [1h 23m ago], [2d 3h ago].
+    function ago(line) {
+      var m = Math.floor((Date.now() - line.t) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+      if (m < 1) return "";
+      return "  [" + (h < 1 ? m + "m ago" : d < 1 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") + " ago" : d + "d" + (h % 24 ? " " + (h % 24) + "h" : "") + " ago") + "]";
+    }
+    function who(name, crown) {
+      var span = document.createElement("span");
+      span.className = "who";
+      setName(span, (crown ? "\u0001" : "") + (name || "Someone"));
+      return span;
+    }
+    function drawLine(line) {
+      var el = line.el;
+      el.textContent = "";
+      if (line.kind === 0) { el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode(":  " + line.text)); }
+      else if (line.kind === 1) { el.appendChild(document.createTextNode("[")); el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode(" joined]")); }
+      else { el.appendChild(document.createTextNode("[")); el.appendChild(who(line.oldName, line.crown & 2)); el.appendChild(document.createTextNode(" changed their name to ")); el.appendChild(who(line.name, line.crown & 1)); el.appendChild(document.createTextNode("]")); }
+      var a = ago(line);
+      line.shownAgo = a;
+      if (a) { var s = document.createElement("span"); s.className = "ago"; s.textContent = a; el.appendChild(s); }
+    }
+    function atBottom() { return chatList.scrollHeight - chatList.clientHeight - chatList.scrollTop < 4; }
+    function chatScrolled() {
+      chatSticky = atBottom();
+      chatList.classList.toggle("scrolls", chatList.scrollHeight > chatList.clientHeight + 1);
+      chatEl.classList.toggle("up", !chatSticky);
+    }
+    chatList.addEventListener("scroll", chatScrolled, { passive: true });
+    window.chatLine = function (kind, name, oldName, text, age, crowns) {
+      var line = { kind: kind, name: name, oldName: oldName, text: text, crown: crowns, t: Date.now() - Math.max(0, age) * 1000, el: document.createElement("div") };
+      line.el.className = "chatLine" + (kind !== 0 ? " system" : "");
+      drawLine(line);
+      // In the order they were said (what was said before you came arrives a moment after you do).
+      var at = chatLines.length;
+      while (at > 0 && chatLines[at - 1].t > line.t) at--;
+      chatLines.splice(at, 0, line);
+      chatList.insertBefore(line.el, at + 1 < chatLines.length ? chatLines[at + 1].el : null);
+      while (chatLines.length > 200) chatLines.shift().el.remove(); // (only the last 200)
+      chatLines.forEach(function (l, i) { l.el.classList.toggle("odd", i % 2 === 1); });
+      if (chatSticky) chatList.scrollTop = chatList.scrollHeight;
+      chatScrolled();
+    };
+    window.chatClear = function () { chatLines = []; chatCount = 0; chatList.textContent = ""; chatSticky = true; chatScrolled(); };
+    setInterval(function () { chatLines.forEach(function (l) { if (ago(l) !== l.shownAgo) drawLine(l); }); }, 10000);
+    function glideToBottom() { chatList.scrollTo({ top: chatList.scrollHeight, behavior: "smooth" }); chatSticky = true; }
+    function openChat() {
+      if (!chatAvailable() || chatOpen) return;
+      chatOpen = true;
+      chatEl.classList.add("open");
+      chatInput.value = "";
+      chatLimit.classList.remove("shown");
+      chatInput.focus({ preventScroll: true });
+    }
+    window.closeChat = function () {
+      if (!chatOpen) return;
+      chatOpen = false;
+      chatEl.classList.remove("open");
+      chatLimit.classList.remove("shown");
+      if (document.activeElement === chatInput) chatInput.blur();
+      canvas.focus({ preventScroll: true });
+    };
+    // At most 3 messages every 10 seconds (everyone's game ignores more than that anyway).
+    var chatSent = [];
+    window.sendChat = function () {
+      var text = chatInput.value.trim().slice(0, 225);
+      var now = Date.now();
+      chatSent = chatSent.filter(function (t) { return now - t < 10000; });
+      if (text && chatSent.length >= 3) {
+        chatLimit.textContent = "Slow down: 3 messages every 10 seconds.";
+        chatLimit.classList.add("shown");
+        return; // (the box stays open with your message)
+      }
+      if (text) chatSent.push(now);
+      if (text && window.unityGame) {
+        try { window.unityGame.SendMessage("Online", "SendChat", text); } catch (e) {}
+        if (!atBottom()) glideToBottom();
+      }
+      window.closeChat();
+    };
+    chatInput.addEventListener("input", function () {
+      chatLimit.textContent = "That's the most a message can hold (225 characters).";
+      chatLimit.classList.toggle("shown", chatInput.value.length >= 225);
+    });
+    // Computer: clicking away closes it. (Phones keep it open until Send.)
+    chatInput.addEventListener("blur", function () { if (!touchChat) setTimeout(function () { if (document.activeElement !== chatInput) window.closeChat(); }, 0); });
+    document.getElementById("chatSend").addEventListener("click", window.sendChat);
+    document.getElementById("chatOpen").addEventListener("click", openChat);
+    document.getElementById("chatDown").addEventListener("click", glideToBottom);
+    // Computer: Enter opens the box; V scrolls back down to the newest.
+    window.addEventListener("keydown", function (e) {
+      if (!chatAvailable() || chatOpen || touchChat || settingsOpen || lostShown || waitingShown || e.repeat) return;
+      if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
+      if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); openChat(); }
+      else if ((e.key === "v" || e.key === "V") && !atBottom()) glideToBottom();
+    }, true);
+    // While typing on a computer the mouse wheel scrolls back through the chat.
+    window.addEventListener("wheel", function (e) {
+      if (!chatOpen || touchChat) return;
+      chatList.scrollTop += e.deltaY;
+      e.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+    // Phones: drag the messages to scroll; touches on the chat never reach the game.
+    var chatDrag = null;
+    chatList.addEventListener("touchstart", function (e) { chatDrag = { y: e.touches[0].clientY, top: chatList.scrollTop }; }, { passive: true });
+    chatList.addEventListener("touchmove", function (e) { if (chatDrag) { e.preventDefault(); chatList.scrollTop = chatDrag.top + chatDrag.y - e.touches[0].clientY; } }, { passive: false });
+    chatList.addEventListener("touchend", function () { chatDrag = null; }, { passive: true });
+    ["mousedown", "mouseup", "click", "wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup"].forEach(function (type) {
+      chatEl.addEventListener(type, function (e) { if (e.target !== chatEl) e.stopPropagation(); }, { passive: true });
+    });
+
+    // ---- The owner (the name Tytus and the crown) ----
+    // Only the owner's private link (playyourcomment.com/#owner=...) holds the key to their
+    // account; opening it once on a device remembers it there. While online, their page writes
+    // which player they are to the database, which only that account may write; everyone's game
+    // shows the owner's name (and the crown) only on that player.
+    var OWNER_UID = "f93TNwAlKWaKGNA92OGsAIGYXp32";
+    (function () {
+      var m = /[#&]owner=([^&]+)/.exec(location.hash);
+      if (!m) return;
+      try { localStorage.setItem("pyc.owner", decodeURIComponent(m[1])); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    })();
+    var ownerAuth = { token: null, expires: 0 }, ownerSigningIn = false, me = { actor: -1, session: "" }, ownerTimer = null;
+    function ownerToken() {
+      var saved = null;
+      try { saved = localStorage.getItem("pyc.owner"); } catch (e) {}
+      if (!saved) return Promise.reject("none");
+      if (ownerAuth.token && Date.now() < ownerAuth.expires) return Promise.resolve(ownerAuth.token);
+      return postJSON("https://securetoken.googleapis.com/v1/token?key=" + FIREBASE_KEY, "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved), true)
+        .then(function (d) {
+          if (d.user_id !== OWNER_UID) { try { localStorage.removeItem("pyc.owner"); } catch (e) {} return Promise.reject("not the owner"); }
+          try { localStorage.setItem("pyc.owner", d.refresh_token); } catch (e) {}
+          ownerAuth.token = d.id_token;
+          ownerAuth.expires = Date.now() + (parseInt(d.expires_in, 10) - 300) * 1000;
+          return d.id_token;
+        });
+    }
+    function tellGameOwner() {
+      if (!window.unityGame) { setTimeout(tellGameOwner, 250); return; }
+      ownerToken().then(function () {
+        try { window.unityGame.SendMessage("Online", "SetOwner", "1"); } catch (e) {}
+        if (window.ownerProved) window.ownerProved();
+      }).catch(function () {}).then(function () { ownerSigningIn = false; });
+    }
+    try { ownerSigningIn = !!localStorage.getItem("pyc.owner"); } catch (e) {}
+    if (ownerSigningIn) { tellGameOwner(); setTimeout(function () { ownerSigningIn = false; }, 8000); } // (never hold Enter up for long)
+    function writeOwner() {
+      if (me.actor <= 0) return;
+      ownerToken().then(function (token) {
+        return fetch(DB_URL + "owner.json?auth=" + encodeURIComponent(token), { method: "PUT",
+          body: JSON.stringify({ actor: me.actor, session: me.session, t: { ".sv": "timestamp" } }) });
+      }).catch(function () {});
+    }
+    function clearOwner(keepalive) {
+      if (!ownerAuth.token) return;
+      fetch(DB_URL + "owner.json?auth=" + encodeURIComponent(ownerAuth.token), { method: "DELETE", keepalive: !!keepalive }).catch(function () {});
+    }
+    // The game: who you are in the online room (-1: you've left it).
+    window.myActor = function (actor, session) {
+      var was = me.actor;
+      me = { actor: actor, session: session };
+      clearInterval(ownerTimer);
+      if (actor > 0) { writeOwner(); ownerTimer = setInterval(writeOwner, 20000); window.checkOwner(); }
+      else if (was > 0) clearOwner(false);
+    };
+    window.addEventListener("pagehide", function () { if (me.actor > 0) clearOwner(true); });
+    // Everyone: who's the owner in this room right now? (Looked up now and then while online.)
+    var ownerAsked = 0;
+    window.checkOwner = function () {
+      if (me.actor <= 0 || Date.now() - ownerAsked < 3000) return;
+      ownerAsked = Date.now();
+      var session = me.session;
+      fetch(DB_URL + "owner.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (o) {
+        var here = o && typeof o.actor === "number" && o.session === session && typeof o.t === "number" && Math.abs(Date.now() - o.t) < 90000;
+        if (window.unityGame && me.session === session) try { window.unityGame.SendMessage("Online", "OwnerInfo", here ? o.actor + "|" + o.session : ""); } catch (e) {}
+      }).catch(function () {});
+    };
+    var ownerPollTimer = null;
+    window.ownerPoll = function () {
+      if (online.mode === "online" && !ownerPollTimer) ownerPollTimer = setInterval(window.checkOwner, 20000);
+      else if (online.mode !== "online" && ownerPollTimer) { clearInterval(ownerPollTimer); ownerPollTimer = null; }
+    };
+
+    // Who joined (a private list): adds one to your name's count and sets the time to now.
+    // (Not from test copies on this computer.) The database only accepts exactly this.
+    function logJoin(name) {
+      if (location.pathname.indexOf("/preview-") === 0) return; // (the private preview: no join log)
+      if (window.testRoom || /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|\[::1\])$/.test(location.hostname)) return;
+      var key = name ? name.replace(/\./g, ",") : "_";
+      try {
+        fetch(DB_URL + "joins/" + encodeURIComponent(key) + ".json", { method: "PATCH", keepalive: true,
+          body: JSON.stringify({ name: name, n: { ".sv": { increment: 1 } }, t: { ".sv": "timestamp" } }) }).catch(function () {});
+      } catch (e) {}
+    }
+    function enterGame() {
+      if (!ready || entered) return;
+      var raw = nameInput.value.trim();
+      if (ownerSigningIn) { setTimeout(enterGame, 200); return; } // (the owner's page is still proving it's theirs)
+      var name = useName(raw); // (no name is fine: then there's no name tag over you)
+      if (name === null) { setTimeout(enterGame, 200); return; } // (the game is still starting up)
+      if (name === "#taken") { nameError.textContent = "That name is taken."; nameInput.focus(); return; }
+      if (raw && name === "") { nameError.textContent = "That name isn't allowed. Try another."; nameInput.focus(); return; }
+      keepName(name);
+      logJoin(name);
+      nameError.textContent = "";
+      if (document.activeElement === nameInput) nameInput.blur();
+      entered = true;
+      holding = true; // the world appears once you're connected (or in line, or offline)
+      loading.classList.add("connecting");
+      sendSettings();
+      capturePointer();
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(doneConnecting, 20000); // never wait forever
+      checkLineThenJoin(); // online first: straight in, or the waiting line if it's full
+    }
+    enter.addEventListener("click", enterGame);
+
+    var backupTimer = null;
+    var script = document.createElement("script");
+    script.src = "Build/eff3ddc92850faaed6f8aa5d34dbb850.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        fill.style.width = (100 * progress) + "%";
+        // Backup in case the game's own "ready" never arrives.
+        if (progress >= 1 && !backupTimer) backupTimer = setTimeout(window.hideLoading, 8000);
+      }).then(function (game) {
+        window.unityGame = game;
+        try { game.SendMessage("Online", "SetChat", chatOn ? "1" : "0"); } catch (e) {}
+        window.hideLoading();
+      }).catch(function (message) { console.error(message); });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

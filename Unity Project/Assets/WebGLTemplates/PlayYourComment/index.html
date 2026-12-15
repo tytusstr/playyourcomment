@@ -125,7 +125,10 @@
     .setting input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: none; }
     .setting input[type=range]:focus-visible { outline: none; }
     .setting input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(255,255,255,0.3); }
-    #settingsReset { display: block; margin: 2px 0 0 auto; padding: 4px 0; background: none; border: none; cursor: pointer;
+    /* Bottom row: frames per second on the left, Reset on the right. */
+    #settingsFoot { display: flex; align-items: center; margin-top: 2px; }
+    #fps { font-size: 12px; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; }
+    #settingsReset { display: block; margin: 0 0 0 auto; padding: 4px 0; background: none; border: none; cursor: pointer;
       font: inherit; font-size: 12px; color: rgba(255,255,255,0.5); }
     #settingsReset:hover { color: rgba(255,255,255,0.85); }
     /* Online or offline: two plain buttons side by side in Settings. */
@@ -258,7 +261,7 @@
       <input id="fov" type="range" min="50" max="110" step="1"></div>
     <div class="setting"><div class="row"><label for="sensitivity">Sensitivity</label><output id="sensitivityValue" for="sensitivity"></output></div>
       <input id="sensitivity" type="range" min="0.1" max="3" step="0.05"></div>
-    <button id="settingsReset" type="button">Reset to defaults</button>
+    <div id="settingsFoot"><span id="fps" aria-live="off"></span><button id="settingsReset" type="button">Reset to defaults</button></div>
     </div>
   </div>
   <div id="chat" data-nosnippet>
@@ -538,11 +541,26 @@
     document.getElementById("settingsReset").addEventListener("click", function () {
       fovInput.value = DEFAULTS.fov; sensInput.value = DEFAULTS.sensitivity; saveSettings();
     });
+    // Frames per second, counted from the browser's own frames (the game draws one per frame),
+    // only while Settings is open.
+    var fpsText = document.getElementById("fps"), fpsRunning = false;
+    function countFps() {
+      if (fpsRunning) return;
+      fpsRunning = true; fpsText.textContent = "FPS \u2013";
+      var frames = 0, since = performance.now();
+      (function tick(now) {
+        if (!settingsOpen) { fpsRunning = false; return; }
+        frames++;
+        if (now - since >= 500) { fpsText.textContent = "FPS " + Math.round(frames * 1000 / (now - since)); frames = 0; since = now; }
+        requestAnimationFrame(tick);
+      })(since);
+    }
     function setSettingsOpen(open) {
       settingsOpen = open;
       settingsPanel.classList.toggle("open", open);
       settingsButton.setAttribute("aria-expanded", open ? "true" : "false");
       placePreview();
+      if (open) countFps();
       if (open) { if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {} }
       else { settingsButton.blur(); canvas.focus({ preventScroll: true }); }
     }

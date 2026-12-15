@@ -28,6 +28,12 @@
     #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; outline: none; }
     #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; transition: opacity 0.4s ease; }
     #loading > * { grid-area: 1 / 1; }
+    #insta { position: absolute; left: 50%; bottom: max(26px, 11vh); transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+      color: rgba(255,255,255,0.72); text-decoration: none; opacity: 0; pointer-events: none; transition: opacity 1.2s ease, color 0.25s ease; white-space: nowrap;
+      font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.06em; -webkit-tap-highlight-color: transparent; }
+    #insta:hover { color: #fff; }
+    #loading.ready #insta { opacity: 1; pointer-events: auto; }
+    @media (max-height: 420px) { #insta { bottom: 14px; } }
     #bar { width: min(60vw, 320px); height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); overflow: hidden; transition: opacity 0.3s ease; }
     #fill { width: 0%; height: 100%; border-radius: 2px; background: rgba(255,255,255,0.85); transition: width 0.2s linear; }
     #entry { display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -227,7 +233,7 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="tags" aria-hidden="true"></div>
-  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
+  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div><a id="insta" href="https://www.instagram.com/tytusstrickland/" target="_blank" rel="noopener" aria-label="Instagram: @tytusstrickland"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>@tytusstrickland</a></div>
   <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>

@@ -30,6 +30,10 @@ namespace PlayYourComment
         /// <summary>Which way you face (degrees) and how fast you move along the ground (m/s), shared online.</summary>
         public float Yaw => m_Yaw;
         public float GroundSpeed { get; private set; }
+        /// <summary>What you're driving (0: on foot, Car.Kind: the F1 car), shared online.</summary>
+        public byte Vehicle => m_Car != null ? Car.Kind : (byte)0;
+        /// <summary>True while you're driving.</summary>
+        public bool Driving => m_Car != null;
         /// <summary>Which of the characters you are (CharacterBody.Characters): picked in Settings (at random at first), shared online.</summary>
         public int Character { get; private set; }
         // The one you picked; the owner's special one only counts once you're proved to be the owner.
@@ -45,12 +49,22 @@ namespace PlayYourComment
         /// <summary>Jump (the phone's jump button calls this; on computer it's Space).</summary>
         public void Jump() => m_JumpUntil = Time.time + JumpBuffer;
 
+        // ---- The F1 car (Car.cs) ----
+        const float CarReach = 1.6f;        // how close to its side you must be to get in
+        Car m_Car;                          // the one you're in
+        Car m_Mine;                         // the one you last drove (it stays where you left it)
+        DrivePrompt m_Prompt;
+        float m_BaseFov = 70f;
+        float m_CamYaw, m_Orbit, m_OrbitAt, m_CarFov;
+
         /// <summary>
         /// Puts you back at the start: the middle of the world, facing ahead. Used whenever you
         /// switch between the online and offline worlds (they're two separate places).
         /// </summary>
         public void ReturnToStart()
         {
+            if (m_Car != null) GetOut();
+            if (m_Mine != null) { Destroy(m_Mine.gameObject); m_Mine = null; }
             m_Controller.enabled = false;
             transform.SetPositionAndRotation(BrickPlatform.Start, Quaternion.identity);
             m_Controller.enabled = true;
@@ -62,7 +76,11 @@ namespace PlayYourComment
         }
 
         // Called by the page's Settings panel (index.html) through SendMessage.
-        public void SetFieldOfView(float degrees) => Camera.fieldOfView = Mathf.Clamp(degrees, 50f, 110f);
+        public void SetFieldOfView(float degrees)
+        {
+            m_BaseFov = Mathf.Clamp(degrees, 50f, 110f);
+            if (m_Car == null) Camera.fieldOfView = m_BaseFov;
+        }
         public void SetSensitivity(float multiplier) => m_Sensitivity = Mathf.Clamp(multiplier, 0.1f, 5f);
         // Settings' Character tab: which character you are, and the turnable picture of it.
         public void SetCharacter(int character)
@@ -77,7 +95,11 @@ namespace PlayYourComment
             ShowTouchControls(false); // (the phone's buttons would show through the see-through panel)
         }
         public void PreviewHide() { if (m_Preview != null) m_Preview.Hide(); ShowTouchControls(true); }
-        void ShowTouchControls(bool shown) { if (touch != null && touch.TryGetComponent<Canvas>(out var c)) c.enabled = shown; }
+        void ShowTouchControls(bool shown)
+        {
+            if (touch != null && touch.TryGetComponent<Canvas>(out var c)) c.enabled = shown;
+            if (m_Prompt != null) m_Prompt.SetVisible(shown);
+        }
         public void PreviewTurn(float pixels) { if (m_Preview != null) m_Preview.Turn(pixels); }
 
         public static Player Create()
@@ -120,8 +142,125 @@ namespace PlayYourComment
             if (want != Character) Wear(want);
             if (WebPage.Covered) return; // still on the Enter screen
 
+            if (m_Prompt == null) m_Prompt = DrivePrompt.Create(touch != null);
+            WaitingCar();
+            if (m_Car != null) { DriveCar(); return; }
             Look();
             Move();
+            NearCar();
+        }
+
+        // There's always a car waiting by the platform (once you've driven yours away, a new one).
+        static void WaitingCar()
+        {
+            foreach (var car in Car.All)
+                if (car.Waiting || (car.transform.position - Car.ParkSpot).sqrMagnitude < 49f) return;
+            Car.Create(Car.ParkSpot, Car.ParkYaw, waiting: true);
+        }
+
+        // On foot: by a car, the prompt to get in.
+        void NearCar()
+        {
+            var near = Car.Near(transform.position, CarReach);
+            m_Prompt.Show(near != null, false);
+            var k = Keyboard.current;
+            bool press = (k != null && k.eKey.wasPressedThisFrame) | m_Prompt.TakeTap();
+            if (near != null && press) GetIn(near);
+        }
+
+        void GetIn(Car car)
+        {
+            if (m_Mine != null && m_Mine != car) Destroy(m_Mine.gameObject); // (one car each)
+            m_Mine = m_Car = car;
+            car.SetDriven(true);
+            m_Controller.enabled = false;
+            if (m_Body != null) m_Body.gameObject.SetActive(false);
+            m_FallSpeed = 0f;
+            Camera.transform.SetParent(null, true);
+            m_CamYaw = car.Yaw;
+            m_Orbit = 0f;
+            m_CarFov = m_BaseFov;
+            if (touch != null) touch.SetDriving(true);
+            m_Prompt.ShowHelp();
+            PlaceCarCamera(true);
+        }
+
+        void GetOut()
+        {
+            var car = m_Car;
+            m_Car = null;
+            car.Park();
+            car.SetDriven(false);
+            Vector3 spot = car.GetOutSpot;
+            spot.y = 0.05f;
+            transform.SetPositionAndRotation(spot, Quaternion.Euler(0f, car.Yaw, 0f));
+            m_Yaw = car.Yaw;
+            m_Pitch = 8f;
+            m_FallSpeed = 0f;
+            GroundSpeed = 0f;
+            m_Controller.enabled = true;
+            if (m_Body != null) { m_Body.gameObject.SetActive(true); m_Body.SetSpeed(0f); }
+            Camera.transform.SetParent(transform, false);
+            Camera.transform.localPosition = new Vector3(0f, EyeHeight, 0f);
+            Camera.transform.localRotation = Quaternion.Euler(m_Pitch, 0f, 0f);
+            Camera.fieldOfView = m_BaseFov;
+            if (touch != null) touch.SetDriving(false);
+        }
+
+        // In the car: W/S (or up/down) to drive and brake, A/D to steer; on a phone the stick does both.
+        void DriveCar()
+        {
+            m_Prompt.Show(true, true);
+            var k = Keyboard.current;
+            if ((k != null && k.eKey.wasPressedThisFrame) | m_Prompt.TakeTap()) { GetOut(); return; }
+
+            float throttle = 0f, steer = 0f;
+            if (k != null)
+            {
+                if (k.wKey.isPressed || k.upArrowKey.isPressed) throttle += 1f;
+                if (k.sKey.isPressed || k.downArrowKey.isPressed) throttle -= 1f;
+                if (k.dKey.isPressed || k.rightArrowKey.isPressed) steer += 1f;
+                if (k.aKey.isPressed || k.leftArrowKey.isPressed) steer -= 1f;
+            }
+            if (touch != null && touch.Joystick != null && touch.Joystick.Value.sqrMagnitude > 0.0001f)
+            {
+                Vector2 stick = touch.Joystick.Value;
+                steer = Mathf.Clamp(stick.x / 0.8f, -1f, 1f);
+                throttle = Mathf.Abs(stick.y) < 0.15f ? 0f : Mathf.Clamp(stick.y / 0.8f, -1f, 1f);
+            }
+            m_Car.Drive(throttle, steer, Time.deltaTime);
+            m_Yaw = m_Car.Yaw;
+            transform.SetPositionAndRotation(m_Car.transform.position, Quaternion.Euler(0f, m_Yaw, 0f));
+            GroundSpeed = m_Car.Speed;
+        }
+
+        void LateUpdate()
+        {
+            if (m_Car != null) PlaceCarCamera(false);
+        }
+
+        // Behind and above the car, swinging round after it in turns; drag (or the mouse) to look
+        // round it for a moment. The view widens with speed.
+        void PlaceCarCamera(bool snap)
+        {
+            float dt = Time.deltaTime;
+            Vector2 look = Vector2.zero;
+            var mouse = Mouse.current;
+            if (mouse != null && MouseCaptured()) look += mouse.delta.ReadValue() * (MouseLook * m_Sensitivity);
+            if (touch != null && touch.LookPad != null) look += touch.LookPad.ConsumeDelta() * (TouchLook * m_Sensitivity);
+            if (look.sqrMagnitude > 0f) { m_Orbit = Mathf.Repeat(m_Orbit + look.x + 180f, 360f) - 180f; m_OrbitAt = Time.time; }
+            else if (Time.time - m_OrbitAt > 1.5f) m_Orbit = Mathf.Lerp(m_Orbit, 0f, 1f - Mathf.Exp(-3f * dt));
+
+            float speed = Mathf.Abs(m_Car.Speed);
+            m_CamYaw = snap ? m_Car.Yaw : Mathf.LerpAngle(m_CamYaw, m_Car.Yaw, 1f - Mathf.Exp(-(4f + speed * 0.04f) * dt));
+            var rotation = Quaternion.Euler(0f, m_CamYaw + m_Orbit, 0f);
+            Vector3 car = m_Car.transform.position;
+            float back = 4.9f + speed * 0.02f;
+            Vector3 position = car - rotation * Vector3.forward * back + Vector3.up * (1.65f + speed * 0.004f);
+            Camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(car + Vector3.up * 0.75f + rotation * Vector3.forward * 2.5f - position));
+            float fov = m_BaseFov + Mathf.Clamp01(speed / Car.TopSpeed) * 14f;
+            m_CarFov = snap ? fov : Mathf.Lerp(m_CarFov, fov, 1f - Mathf.Exp(-3f * dt));
+            Camera.fieldOfView = m_CarFov;
         }
 
         void Wear(int character)
@@ -130,6 +269,7 @@ namespace PlayYourComment
             if (body == null) return;
             if (m_Body != null) Destroy(m_Body.gameObject);
             m_Body = body;
+            if (m_Car != null) body.gameObject.SetActive(false);
             Character = character;
             m_Footsteps.FollowFeet(m_Body.transform);
         }

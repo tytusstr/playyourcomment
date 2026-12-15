@@ -52,6 +52,14 @@ namespace PlayYourComment
             else if (m_SprintStarted) SetSprint(false);
         }
 
+        /// <summary>In the car: no jump or sprint (the stick drives and steers).</summary>
+        public void SetDriving(bool driving)
+        {
+            m_JumpRect.gameObject.SetActive(!driving);
+            m_SprintRect.gameObject.SetActive(!driving);
+            if (driving) { SetSprint(false); m_JumpFingers = 0; m_Jump = false; }
+        }
+
         void SetSprint(bool on)
         {
             m_SprintArmed = on;

@@ -23,6 +23,22 @@
     "description": "A 3D world where the top comment gets added every day. Play it in your browser.",
     "gamePlatform": ["Web browser"], "playMode": "MultiPlayer" }
   </script>
+  <script>
+    // Opened inside Instagram / Facebook / TikTok? Their built-in browsers are cut down (and can
+    // close the page's storage mid-load). On Android, hand the page straight to Chrome; on iPhone
+    // the apps block that, so the Enter screen offers an "Open in Safari" button instead.
+    (function () {
+      var ua = navigator.userAgent || "";
+      var inApp = /Instagram|FBAN|FBAV|FB_IAB|BytedanceWebview|musical_ly|TikTok/i.test(ua);
+      window.inAppBrowser = inApp;
+      window.inAppIOS = inApp && /iPhone|iPad|iPod/i.test(ua);
+      if (inApp && /Android/i.test(ua) && !/[?&]stay=1/.test(location.search)) {
+        var here = location.host + location.pathname + location.search + location.hash;
+        var back = location.href + (location.search ? "&" : "?") + "stay=1"; // (no Chrome: stay here)
+        location.href = "intent://" + here + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(back) + ";end";
+      }
+    })();
+  </script>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; outline: none; }
@@ -45,6 +61,12 @@
     #nameError:empty { display: none; }
     #loading.ready #title { opacity: 1; }
     #loading.ready #enter { opacity: 1; pointer-events: auto; transform: none; }
+    /* Inside Instagram etc. on iPhone: a quiet link under Enter to carry on in Safari. */
+    #openSafari { display: none; margin-top: 2px; padding: 8px 12px; color: rgba(255,255,255,0.6); text-decoration: none; opacity: 0; transition: opacity 0.6s ease;
+      font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.04em; -webkit-tap-highlight-color: transparent; }
+    #openSafari.shown { display: block; }
+    #loading.ready #openSafari { opacity: 1; }
+    #loading.connecting #openSafari { opacity: 0; pointer-events: none; }
     /* Your name, above Enter (remembered for next time). */
     #nameForm { margin: -14px 0 -4px; display: flex; flex-direction: column; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
     #loading.ready #nameForm { opacity: 1; pointer-events: auto; transition-delay: 0.15s; }
@@ -227,7 +249,7 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="tags" aria-hidden="true"></div>
-  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div></div>
+  <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div><a id="openSafari" href="#">Open in Safari</a></div></div>
   <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.4"/>
@@ -369,7 +391,7 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/7ad2b5c29f12379960e7cda31d3ede27.data.unityweb" : "Build/1bd265b78ed378e8a35e0217b8090b1b.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/10396bb722d251a73db07dbec082054a.data.unityweb" : "Build/8990506b25829b767c44165aa47163e4.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
       codeUrl: "Build/4b31e2862a2e4c4373913188e033dd62.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
@@ -380,8 +402,26 @@
       // Very sharp phone screens are capped so phones don't draw far more pixels than needed.
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       // Errors and warnings go to the browser console only, never on screen.
-      showBanner: function (msg, type) { console[type === "error" ? "error" : "warn"](msg); }
+      showBanner: function (msg, type) { console[type === "error" ? "error" : "warn"](msg); },
+      // The browser's storage (IndexedDB) can fail or be closed under the game, above all inside
+      // Instagram's browser. The game doesn't need it (settings live in the page), so that one kind
+      // of error is ignored instead of stopping everything with a pop-up.
+      errorHandler: function (message) {
+        if (/IDBDatabase|IndexedDB|IDBFS|database connection is closing/i.test(String(message))) {
+          console.warn("Ignored a storage error:", message);
+          return true;
+        }
+        return false;
+      }
     };
+
+    // iPhone + Instagram (or Facebook/TikTok): offer Safari (iOS opens x-safari-https:// links there).
+    (function () {
+      var a = document.getElementById("openSafari");
+      if (!window.inAppIOS || !a) return;
+      a.href = "x-safari-" + location.href;
+      a.classList.add("shown");
+    })();
 
     // Until Enter is pressed nothing reaches the game: no keys, clicks or touches. (Added before
     // the game loads, so these run before any of the game's own listeners.)

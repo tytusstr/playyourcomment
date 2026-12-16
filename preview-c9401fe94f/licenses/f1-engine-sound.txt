@@ -8,4 +8,6 @@ https://creativecommons.org/licenses/by-sa/4.0/
 Changes: one car's run from 67.0 to 70.6 s (two gears) cut out, low rumble filtered out, each
 gear replayed along a smooth line so the engine note holds at 495 Hz, joined with crossfades into a
 3.2 s loop. The game plays it a little faster or slower for the engine's revs.
-This engine sound is shared under the same licence, CC BY-SA 4.0.
+The idle sound (Resources/Sounds/F1 Idle.wav) is the same loop played at 0.52 speed with the
+high frequencies filtered out (above about 1.1 kHz), as an engine sounds stood still off the throttle.
+These engine sounds are shared under the same licence, CC BY-SA 4.0.

@@ -231,11 +231,26 @@
       #chatList { max-height: min(200px, 30vh); }
       #chatInput { font-size: 16px; } /* (smaller makes iPhones zoom in) */
     }
+    /* A note when you first come in: brand names and logos left out (X to close). */
+    #disclaimer { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0,0,0,0.35);
+      opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+    #disclaimer.shown { opacity: 1; pointer-events: auto; }
+    #disclaimerCard { position: relative; box-sizing: border-box; width: min(88vw, 380px); padding: 26px 26px 24px; border-radius: 16px;
+      background: rgba(20,20,22,0.92); border: 1px solid rgba(255,255,255,0.14); color: #fff; text-align: center;
+      font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.45); transform: translateY(6px); transition: transform 0.35s ease; }
+    #disclaimer.shown #disclaimerCard { transform: none; }
+    #disclaimerCard b { display: block; font-weight: 700; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 10px; color: rgba(255,255,255,0.75); }
+    #disclaimerCard p { margin: 0; color: rgba(255,255,255,0.92); }
+    #disclaimerClose { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent;
+      color: rgba(255,255,255,0.7); font-size: 22px; line-height: 36px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #disclaimerClose:hover, #disclaimerClose:focus-visible { background: rgba(255,255,255,0.12); color: #fff; outline: none; }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="tags" aria-hidden="true"></div>
+  <div id="disclaimer" role="dialog" aria-modal="true" aria-labelledby="disclaimerTitle"><div id="disclaimerCard"><button id="disclaimerClose" type="button" aria-label="Close">&times;</button><b id="disclaimerTitle">Just so you know</b><p>Real brand names and logos have been left out for copyright reasons.</p></div></div>
   <div id="loading" data-nosnippet><div id="bar"><div id="fill"></div></div><div id="entry"><div id="title"><b>Play Your Comment</b></div><form id="nameForm" autocomplete="off" onsubmit="return false"><input id="nameInput" class="name" type="text" maxlength="16" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"><div id="nameError" aria-live="polite"></div></form><div id="enterSlot"><button id="enter" type="button">Enter</button><div class="dots" id="enterDots" role="status" aria-label="Connecting"><i></i><i></i><i></i></div></div></div><a id="insta" href="https://www.instagram.com/tytusstrickland/" target="_blank" rel="noopener" aria-label="Instagram: @tytusstrickland"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>@tytusstrickland</a></div>
   <button id="settingsButton" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" data-nosnippet>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
@@ -378,7 +393,7 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/4d7a159169f4a8135125f6da6d481dbd.data.unityweb" : "Build/d71dd5400965944a57cbd2cca02853ce.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/9a9d1e9e821ce9ae98cc0f73b91d6bd2.data.unityweb" : "Build/79b7690b4e0000854c2ece8ba6bc74ea.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
       codeUrl: "Build/753adb8b7a743d8791d8c7fb0a641122.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
@@ -445,7 +460,7 @@
     // Computers look around with the mouse; browsers only allow capturing it during a click.
     // (Escape lets go of it, so the settings button can be clicked.)
     function capturePointer() {
-      if (window.isMobileDevice() || settingsOpen || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+      if (window.isMobileDevice() || settingsOpen || noticeOpen || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
       try { var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     }
     canvas.addEventListener("mousedown", function (e) { if (entered && e.button === 0) capturePointer(); }, true);
@@ -679,6 +694,20 @@
       clearTimeout(holdTimer);
       holdTimer = setTimeout(doneConnecting, 20000); // never wait forever
     }
+    var disclaimer = document.getElementById("disclaimer"), noticeOpen = false;
+    function showDisclaimer() {
+      noticeOpen = true; disclaimer.classList.add("shown");
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+      setTimeout(function () { try { document.getElementById("disclaimerClose").focus({ preventScroll: true }); } catch (e) {} }, 50);
+    }
+    function closeDisclaimer() {
+      if (!noticeOpen) return;
+      noticeOpen = false; disclaimer.classList.remove("shown");
+      canvas.focus({ preventScroll: true });
+      capturePointer();
+    }
+    document.getElementById("disclaimerClose").addEventListener("click", function (e) { e.stopPropagation(); closeDisclaimer(); });
+    document.addEventListener("keydown", function (e) { if (noticeOpen && (e.key === "Escape" || e.key === "Enter")) { e.preventDefault(); closeDisclaimer(); } }, true);
     function doneConnecting() {
       clearTimeout(holdTimer);
       if (connectingShown) { connectingShown = false; connectingEl.classList.remove("shown"); canvas.focus({ preventScroll: true }); }
@@ -691,6 +720,7 @@
       onlineCount.classList.add("shown");
       window.gameCovered = false;
       window.showChat();
+      showDisclaimer();
       loading.style.opacity = "0";
       loading.style.pointerEvents = "none";
       setTimeout(function () { if (loading.parentNode) loading.remove(); }, 450);
@@ -1208,7 +1238,6 @@
       holding = true; // the world appears once you're connected (or in line, or offline)
       loading.classList.add("connecting");
       sendSettings();
-      capturePointer();
       clearTimeout(holdTimer);
       holdTimer = setTimeout(doneConnecting, 20000); // never wait forever
       checkLineThenJoin(); // online first: straight in, or the waiting line if it's full

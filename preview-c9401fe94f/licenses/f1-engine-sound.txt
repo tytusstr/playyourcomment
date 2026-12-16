@@ -1,0 +1,11 @@
+F1 engine sound (Resources/Sounds/F1 Engine.wav in the game)
+
+Made from "Formula 1 Turkish GP 2021.ogg" by SAİT71
+https://commons.wikimedia.org/wiki/File:Formula_1_Turkish_GP_2021.ogg
+Licence: Creative Commons Attribution-Share Alike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes: three short stretches (8.45-9.35 s, 20.05-21.25 s, 26.2-27.05 s) cut out, low rumble
+filtered out, each played at a varying speed so the engine note stays at 500 Hz, joined with
+crossfades into a 2.85 s loop. The game plays it faster or slower for the engine's revs.
+This engine sound is shared under the same licence, CC BY-SA 4.0.

@@ -1,0 +1,11 @@
+The giant kittens are based on:
+
+"Bicolor Cat" by kenchoo
+https://sketchfab.com/3d-models/bicolor-cat-e623a618ca344a8393d7ba4d63ec23cf
+licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+"Sphynx Cat – Rigged & Animated (10 Anims)" by Animal Animator
+https://sketchfab.com/3d-models/sphynx-cat-rigged-animated-10-anims-0b86bde7a8b64fd7a459035b339a790f
+licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Changes: textures made smaller, scaled up; the Bicolor Cat moves with the Sphynx Cat's animations.

@@ -4,8 +4,9 @@
   <!-- Third-party licences: characters and animations from Microsoft Rocketbox (MIT), see licenses/rocketbox.txt -->
   <!-- F1 car: "RB19_Verstappen" by dondifur (https://sketchfab.com/3d-models/rb19-verstappen-fa39f15a0cbe4386a305596a021789e8), CC BY 4.0, logos removed; see licenses/rb19.txt -->
   <!-- F1 engine sound: made from "Formula 1 Turkish GP 2021.ogg" by SAİT71 (https://commons.wikimedia.org/wiki/File:Formula_1_Turkish_GP_2021.ogg), CC BY-SA 4.0; the sound is shared under CC BY-SA 4.0 too; see licenses/f1-engine-sound.txt -->
-  <meta charset="utf-8">
+  <!-- Giant kittens: "Bicolor Cat" by kenchoo and "Sphynx Cat – Rigged & Animated (10 Anims)" by Animal Animator (Sketchfab), CC BY 4.0; see licenses/kittens.txt -->
 <meta name="robots" content="noindex, nofollow"> <!-- private Day 2 preview: not linked anywhere -->
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -393,9 +394,9 @@
 
     var config = {
       arguments: [],
-      dataUrl: window.astcPictures ? "Build/3025a41d7e16a05246a68e80bb547f71.data.unityweb" : "Build/44453ce7fb9198b36cc5c17943165456.data.unityweb",
+      dataUrl: window.astcPictures ? "Build/2509edfbc726ab0ad760b65d34cc86e4.data.unityweb" : "Build/b34e4ad13bccf24dbf703cf5e9cbdaa9.data.unityweb",
       frameworkUrl: "Build/df119ae0ae952a6f663cbb871a870b5f.framework.js.unityweb",
-      codeUrl: "Build/0be0f74703efad51f9e9e40a94f4805c.wasm.unityweb",
+      codeUrl: "Build/f9ba830fad3674bbc61f28b05658985a.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Tytus Strickland",
       productName: "Play Your Comment",
@@ -1247,7 +1248,7 @@
 
     var backupTimer = null;
     var script = document.createElement("script");
-    script.src = "Build/4d374ba50dee57cb04bb055eeab453d7.loader.js";
+    script.src = "Build/b5d809589e809a85706eb6e38c9e4dfd.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         fill.style.width = (100 * progress) + "%";
